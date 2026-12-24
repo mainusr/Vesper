@@ -488,7 +488,7 @@ struct BuiltInPlayerView: View {
                 revealControls()
             },
             onCommit: { fraction in
-                controller.seek(fraction: fraction)
+                if let fraction { controller.seek(fraction: fraction) }
                 scrubbing = false
                 revealControls()
             },

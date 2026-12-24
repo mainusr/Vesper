@@ -7,7 +7,7 @@ struct PlayerTimelineBar: View {
     let scrubbing: Bool
     let scrubFraction: Double
     let onScrub: (Double) -> Void
-    let onCommit: (Double) -> Void
+    let onCommit: (Double?) -> Void
     let onAdjust: (Double) -> Void
 
     var body: some View {
@@ -42,16 +42,22 @@ struct PlayerTimelineBar: View {
     }
 }
 
+/// Native iOS AVPlayerViewController-style relative scrubber:
+/// touching down anchors at the current playback position instead of jumping to the finger,
+/// horizontal dragging scrubs forward/backward relatively, and dragging vertically away from the
+/// bar slows the scrubbing rate for fine precision (half, quarter, and fine speed).
 private struct PlayerScrubber: View {
     let progress: Double
     let isEnabled: Bool
     let isEditing: Bool
     let elapsedLabel: String
     let onScrub: (Double) -> Void
-    let onCommit: (Double) -> Void
+    let onCommit: (Double?) -> Void
     let onAdjust: (Double) -> Void
     @GestureState private var dragging = false
     @State private var lastFraction: Double = 0
+    @State private var lastLocationX: CGFloat?
+    @State private var didScrub = false
     @State private var committed = false
     @State private var atEdge = false
 
@@ -64,28 +70,48 @@ private struct PlayerScrubber: View {
             }
             .frame(height: isEditing ? 10 : 8).clipShape(Capsule())
             .frame(height: 44).contentShape(Rectangle())
+            .animation(.easeOut(duration: 0.12), value: isEditing)
             .gesture(
                 DragGesture(minimumDistance: 0)
                     .updating($dragging) { _, state, _ in state = true }
                     .onChanged { value in
-                        guard isEnabled else { return }
+                        guard isEnabled, geometry.size.width > 0 else { return }
                         committed = false
-                        lastFraction = fraction(at: value.location.x, width: geometry.size.width)
-                        // A hard stop when a drag reaches the start or end, but not when it starts there.
-                        let edge = lastFraction == 0 || lastFraction == 1
-                        if edge, !atEdge, isEditing { Haptics.play(.limit) }
-                        atEdge = edge
+                        if let previousX = lastLocationX {
+                            let deltaX = value.location.x - previousX
+                            lastLocationX = value.location.x
+                            let speed = scrubbingSpeed(verticalDistance: abs(value.location.y - 22))
+                            let deltaFraction = Double(deltaX / geometry.size.width) * speed
+                            if abs(deltaX) > 0.25 { didScrub = true }
+                            lastFraction = min(1, max(0, lastFraction + deltaFraction))
+                            // A hard stop when a drag reaches the start or end, but not when it starts there.
+                            let edge = lastFraction == 0 || lastFraction == 1
+                            if edge, !atEdge, didScrub { Haptics.play(.limit) }
+                            atEdge = edge
+                        } else {
+                            // Anchor at the current playhead instead of jumping to the touch location.
+                            lastFraction = min(1, max(0, progress))
+                            lastLocationX = value.location.x
+                            didScrub = false
+                            atEdge = lastFraction == 0 || lastFraction == 1
+                        }
                         onScrub(lastFraction)
                     }
-                    .onEnded { value in
+                    .onEnded { _ in
                         guard isEnabled else { return }
                         committed = true
-                        onCommit(fraction(at: value.location.x, width: geometry.size.width))
+                        let target = didScrub ? lastFraction : nil
+                        resetGestureState()
+                        onCommit(target)
                     }
             )
             .onChange(of: dragging) { _, active in
                 // Gesture cancellation must release the auto-hide lock as well.
-                if !active, isEditing, !committed { onCommit(lastFraction) }
+                if !active, isEditing, !committed {
+                    let target = didScrub ? lastFraction : nil
+                    resetGestureState()
+                    onCommit(target)
+                }
             }
         }
         .frame(height: 44)
@@ -102,8 +128,19 @@ private struct PlayerScrubber: View {
         }
     }
 
-    private func fraction(at location: CGFloat, width: CGFloat) -> Double {
-        guard width > 0 else { return 0 }
-        return Double(min(1, max(0, location / width)))
+    private func resetGestureState() {
+        lastLocationX = nil
+        didScrub = false
+        atEdge = false
+    }
+
+    /// Matches iOS AVPlayerViewController's vertical variable-speed scrubbing bands.
+    private func scrubbingSpeed(verticalDistance: CGFloat) -> Double {
+        switch verticalDistance {
+        case ..<48: return 1.0
+        case ..<104: return 0.5
+        case ..<164: return 0.25
+        default: return 0.1
+        }
     }
 }
