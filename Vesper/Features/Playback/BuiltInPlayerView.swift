@@ -191,13 +191,14 @@ struct BuiltInPlayerView: View {
                 .allowsHitTesting(false).accessibilityHidden(true)
             holdCapture.frame(width: 1, height: 1)
                 .allowsHitTesting(false).accessibilityHidden(true)
-            // Subtitles never move for the controls. A tall window always keeps them just clear of the
-            // timeline and title. A phone on its side has no room for that, so there they sit at the
-            // bottom and fade while the controls cover them.
+            // Keep subtitles clear of the timeline bar when controls appear without pushing them
+            // into the center play/pause buttons on landscape phones.
             let covered = bottomInset + 134
+            let timelineClearance = bottomInset + 72
             AetherVideoSurface(
                 controller: controller,
-                controlsHeight: controlsVisible && controller.error == nil ? covered : 0,
+                controlsHeight: controlsVisible && controller.error == nil
+                    ? (size.height > 500 ? covered : timelineClearance) : 0,
                 subtitleBottom: size.height > 500 ? covered : 28
             ).ignoresSafeArea()
                 .allowsHitTesting(false).accessibilityHidden(true)
