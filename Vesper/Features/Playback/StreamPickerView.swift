@@ -19,6 +19,7 @@ struct StreamPickerView: View {
     @Environment(\.openURL) private var openURL
     let media: MediaItem
     let intent: StreamPickerIntent
+    let allowRememberedSource: Bool
     @State private var video: VideoSelection
     @State private var model = StreamLoadingController()
 
@@ -75,10 +76,11 @@ struct StreamPickerView: View {
 
     init(
         media: MediaItem, video: VideoSelection, episodes: [Episode] = [], details: MetadataEnrichment? = nil,
-        intent: StreamPickerIntent = .playback
+        intent: StreamPickerIntent = .playback, allowRememberedSource: Bool = true
     ) {
         self.media = media
         self.intent = intent
+        self.allowRememberedSource = allowRememberedSource
         _video = State(initialValue: video)
         self.episodes = episodes
         self.details = details
@@ -427,7 +429,7 @@ struct StreamPickerView: View {
     private func lookForLastSource() {
         resumeNote = nil
         resumed = false
-        guard intent == .playback, video.embedded == nil else { return }
+        guard intent == .playback, allowRememberedSource, video.embedded == nil else { return }
         let source = store.rememberedSource(for: media, videoID: video.id)
         if let release = source?.nzbRelease, nzbfinder.enabled {
             // Its ID is all that's needed, so there is no list to wait for.
