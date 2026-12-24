@@ -13,6 +13,7 @@ struct DetailView: View {
         let id = UUID()
         let video: VideoSelection
         let intent: StreamPickerIntent
+        let allowRememberedSource: Bool
     }
     @State private var selection: SourceSelection?
     @State private var preparingEpisode = true
@@ -197,7 +198,7 @@ struct DetailView: View {
         .sheet(item: $selection) { selection in
             StreamPickerView(
                 media: media, video: selection.video, episodes: episodes, details: enrichment,
-                intent: selection.intent
+                intent: selection.intent, allowRememberedSource: selection.allowRememberedSource
             )
             .presentationDragIndicator(.visible)
         }
@@ -240,8 +241,11 @@ struct DetailView: View {
         }
     }
 
-    private func openSources(_ video: VideoSelection, intent: StreamPickerIntent) {
-        selection = SourceSelection(video: video, intent: intent)
+    private func openSources(
+        _ video: VideoSelection, intent: StreamPickerIntent, allowRememberedSource: Bool = true
+    ) {
+        selection = SourceSelection(
+            video: video, intent: intent, allowRememberedSource: allowRememberedSource)
     }
 
     @ViewBuilder private var crewSection: some View {
@@ -253,7 +257,7 @@ struct DetailView: View {
     private var playButton: some View {
         DetailPlayButton(
             media: media, choice: model.defaultPlayback(), busy: loading || enriching || episodePending,
-            play: playDefault)
+            play: playDefault, chooseOnline: chooseOnlineDefault)
     }
 
     private func playDefault() {
@@ -262,6 +266,16 @@ struct DetailView: View {
         } else if let choice = model.defaultPlayback() {
             route(
                 VideoSelection(choice: choice))
+        }
+    }
+
+    private func chooseOnlineDefault() {
+        if let choice = model.defaultPlayback() {
+            openSources(VideoSelection(choice: choice), intent: .playback, allowRememberedSource: false)
+        } else if media.type == "movie" {
+            openSources(
+                VideoSelection(id: media.playbackID, title: nil, embedded: nil),
+                intent: .playback, allowRememberedSource: false)
         }
     }
 
@@ -370,7 +384,10 @@ struct DetailView: View {
                 EpisodeShelf(
                     media: media, episodes: episodes, initialEpisodeID: model.initialEpisode?.id,
                     play: { route(VideoSelection(episode: $0)) },
-                    chooseOnline: { openSources(VideoSelection(episode: $0), intent: .playback) },
+                    chooseOnline: {
+                        openSources(
+                            VideoSelection(episode: $0), intent: .playback, allowRememberedSource: false)
+                    },
                     download: { download($0) },
                     showDescription: { episodeAbout = $0 }
                 )

@@ -11,6 +11,7 @@ struct DetailPlayButton: View {
     /// Details or the episode to play are still loading.
     let busy: Bool
     let play: () -> Void
+    var chooseOnline: (() -> Void)? = nil
 
     private var hasLocalMovie: Bool {
         media.type == "movie"
@@ -75,6 +76,12 @@ struct DetailPlayButton: View {
         .buttonStyle(PrimaryPlayButtonStyle())
         .accessibilityValue(resume.map(Self.timeLeft) ?? "")
         .disabled(!hasLocalMovie && (busy || choice == nil))
+        .contextMenu {
+            if let chooseOnline, hasLocalMovie || (!busy && choice != nil) {
+                Button(title, systemImage: "play", action: play)
+                Button("Choose Online Source", systemImage: "network", action: chooseOnline)
+            }
+        }
     }
 }
 
