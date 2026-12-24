@@ -21,6 +21,17 @@ enum PlaybackLanguagePreferences {
     }
 }
 
+/// Whether the built-in player renders ASS/SSA and rich subtitle styling (custom fonts, colors,
+/// outlines, and positioning) instead of plain white text on a dark box. Defaults to true.
+enum SubtitleStylePreferences {
+    static let styledSubtitlesKey = "useStyledSubtitles"
+
+    static var useStyledSubtitles: Bool {
+        get { UserDefaults.standard.object(forKey: styledSubtitlesKey) as? Bool ?? true }
+        set { UserDefaults.standard.set(newValue, forKey: styledSubtitlesKey) }
+    }
+}
+
 enum AppPreferenceStorage {
     private static var defaults: UserDefaults { .standard }
 
