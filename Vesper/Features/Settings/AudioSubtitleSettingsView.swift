@@ -5,6 +5,7 @@ struct AudioSubtitleSettingsView: View {
     @Environment(AppStore.self) private var store
     @AppStorage(PlaybackLanguagePreferences.audioKey) private var audio = ""
     @AppStorage(PlaybackLanguagePreferences.subtitlesKey) private var subtitles = ""
+    @AppStorage(SubtitleStylePreferences.styledSubtitlesKey) private var styledSubtitles = true
 
     var body: some View {
         Form {
@@ -15,6 +16,16 @@ struct AudioSubtitleSettingsView: View {
                 Text("Preferred Languages")
             } footer: {
                 Text("Used whenever a video includes them.")
+            }
+            Section {
+                SettingsToggle(
+                    "Subtitle Styling",
+                    detail: "Show custom fonts, colors, and positioning from ASS/SSA and styled subtitles",
+                    isOn: $styledSubtitles)
+            } header: {
+                Text("Subtitle Appearance")
+            } footer: {
+                Text("Uses embedded fonts and script styling without a background box. Turn off for plain white text on a dark background.")
             }
             Section {
                 NavigationLink {
