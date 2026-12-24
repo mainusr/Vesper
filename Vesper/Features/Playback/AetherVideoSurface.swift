@@ -6,7 +6,7 @@ struct AetherVideoSurface: View {
     let controller: AetherPlaybackController
     /// The view on an external screen, which the external display binds itself. Nil on this device.
     var externalSurface: AetherPlayerView?
-    /// How much of the bottom the player's controls cover. Subtitles in there fade meanwhile.
+    /// How much of the bottom the player's controls cover. Subtitles shift above this bar while visible.
     var controlsHeight: CGFloat = 0
     /// Where written subtitles always sit, above the bottom.
     var subtitleBottom: CGFloat = 28
@@ -30,13 +30,13 @@ struct AetherVideoSurface: View {
                     ForEach(cues) { cue in
                         if case .image(let subtitle) = cue.body {
                             let rect = subtitleRect(subtitle, size: geometry.size)
+                            let maxBottom = geometry.size.height - controlsHeight
+                            let lift = controlsHeight > 0 && rect.maxY > maxBottom
+                                ? rect.maxY - maxBottom : 0
+                            let adjustedMidY = max(rect.height / 2 + 8, rect.midY - lift)
                             Image(decorative: subtitle.cgImage, scale: 1).resizable()
                                 .frame(width: rect.width, height: rect.height)
-                                .position(x: rect.midX, y: rect.midY)
-                                // Signs higher up stay.
-                                .opacity(
-                                    controlsHeight > 0 && rect.maxY > geometry.size.height - controlsHeight
-                                        ? 0 : 1)
+                                .position(x: rect.midX, y: adjustedMidY)
                         }
                     }
                     if controller.usesStyledSubtitles {
@@ -66,8 +66,7 @@ struct AetherVideoSurface: View {
                                 .foregroundStyle(.white).padding(.horizontal, 8).padding(.vertical, 4)
                                 .background(.black.opacity(0.5), in: RoundedRectangle(cornerRadius: 6))
                                 .padding(.horizontal, 42)
-                                .padding(.bottom, subtitleBottom)
-                                .opacity(controlsHeight > subtitleBottom ? 0 : 1)
+                                .padding(.bottom, max(subtitleBottom, controlsHeight))
                             }.frame(maxWidth: .infinity, maxHeight: .infinity)
                         }
                     }

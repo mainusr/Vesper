@@ -1243,12 +1243,15 @@ final class StyledSubtitleOverlayView: UIView {
             let existingStack = stackOffsets[an] ?? 0
             let y: CGFloat
             if row == 0 {
-                // Bottom-aligned: stack upward from bottom margin.
+                // Bottom-aligned: stack upward from bottom margin, lifting above player controls when visible.
                 let bottomLimit = event.isASS
                     ? max(videoRect.maxY - marginV, viewSize.height - subtitleBottom)
                     : viewSize.height - subtitleBottom
-                let effectiveBottom = min(videoRect.maxY - marginV, bottomLimit)
-                y = effectiveBottom - blockHeight - existingStack
+                let baseBottom = min(videoRect.maxY - marginV, bottomLimit)
+                let effectiveBottom = controlsHeight > 0
+                    ? min(baseBottom, viewSize.height - controlsHeight)
+                    : baseBottom
+                y = max(8, effectiveBottom - blockHeight - existingStack)
                 stackOffsets[an] = existingStack + blockHeight + 6
             } else if row == 2 {
                 // Top-aligned: stack downward from top margin.
@@ -1262,18 +1265,22 @@ final class StyledSubtitleOverlayView: UIView {
             blockOrigin = CGPoint(x: x, y: y)
         }
 
-        // Hide bottom cues while player controls cover them; signs higher up stay visible.
-        let blockBottom = blockOrigin.y + blockHeight
-        if controlsHeight > 0, blockBottom > viewSize.height - controlsHeight {
-            return
+        // Lift any cue that would overlap the bottom player controls instead of hiding it.
+        var adjustedOrigin = blockOrigin
+        if controlsHeight > 0 {
+            let maxBottom = viewSize.height - controlsHeight
+            let blockBottom = adjustedOrigin.y + blockHeight
+            if blockBottom > maxBottom {
+                adjustedOrigin.y = max(8, adjustedOrigin.y - (blockBottom - maxBottom))
+            }
         }
 
         // Render each line using CoreText in flipped (Cartesian) coordinates for CTLineDraw.
-        var cursorY = blockOrigin.y
+        var cursorY = adjustedOrigin.y
         for line in builtLines {
-            let lineX: CGFloat = column == 0 ? blockOrigin.x
-                : column == 1 ? blockOrigin.x + (blockWidth - line.width) / 2
-                : blockOrigin.x + (blockWidth - line.width)
+            let lineX: CGFloat = column == 0 ? adjustedOrigin.x
+                : column == 1 ? adjustedOrigin.x + (blockWidth - line.width) / 2
+                : adjustedOrigin.x + (blockWidth - line.width)
             let baselineY = cursorY + line.ascent
 
             // 1. Opaque box ONLY when ASS BorderStyle == 3.
