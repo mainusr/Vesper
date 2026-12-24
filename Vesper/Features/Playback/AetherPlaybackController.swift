@@ -24,6 +24,12 @@ final class AetherPlaybackController {
     private(set) var fillsScreen = false
     /// Cues on screen now. Published only when the set changes, not on every clock tick.
     private(set) var activeSubtitleCues: [SubtitleCue] = []
+    /// Whether styled ASS/SSA and rich-text subtitles are rendered instead of plain text on a box.
+    private(set) var usesStyledSubtitles: Bool = SubtitleStylePreferences.useStyledSubtitles
+    /// Parsed ASS/SSA `[Script Info]` and `[V4+ Styles]` for the active subtitle track, if any.
+    private(set) var activeASSStyleSheet: ASSStyleSheet?
+    /// Increments whenever newly loaded embedded MKV fonts are registered with CoreText.
+    private(set) var embeddedFontGeneration: Int = 0
     /// Replaced when a failed stream is opened again, as a failure shuts the previous one down.
     private(set) var pictureInPicture = NativePictureInPicture()
     var pictureInPictureState: AutomaticPictureInPicture.State { pictureInPicture.state }
@@ -77,6 +83,8 @@ final class AetherPlaybackController {
     @ObservationIgnored private var resumesOnReturn = false
     /// A seek made while the stream was opening, applied once it has.
     @ObservationIgnored private var pendingSeek: Double?
+    @ObservationIgnored let fontRegistry = EmbeddedFontRegistry()
+    @ObservationIgnored private var cachedASSHeader: String?
     @ObservationIgnored private var openedAt: TimeInterval?
     @ObservationIgnored private var startSteps = PlaybackStartDiagnostics()
     /// How much of a video may be read to find its tracks. The engine's own 50 MB is spent in full on
@@ -105,6 +113,7 @@ final class AetherPlaybackController {
     }
 
     isolated deinit {
+        fontRegistry.unregisterAll()
         nowPlaying?.invalidate()
         loadTask?.cancel()
         seekTask?.cancel()
@@ -145,6 +154,14 @@ final class AetherPlaybackController {
             engine.$currentAVPlayer.receive(on: RunLoop.main)
                 .sink { [weak self] player in self?.adoptPlayer(player) }.store(in: &subscriptions)
             engine.$startupProgress.sink { [weak self] in self?.noteStart($0?.checkpoint) }
+                .store(in: &subscriptions)
+            engine.$fontAttachments.receive(on: RunLoop.main)
+                .sink { [weak self] attachments in
+                    guard let self, !self.stopped else { return }
+                    if self.fontRegistry.register(attachments) {
+                        self.embeddedFontGeneration &+= 1
+                    }
+                }
                 .store(in: &subscriptions)
             observeAudioSession()
             load(at: startPosition)
@@ -225,9 +242,12 @@ final class AetherPlaybackController {
                 } else {
                     var options = LoadOptions(isLive: isLive, autoplay: false)
                     options.preferredDecodePath = decoder
-                    // Neither is shown here, and both are read from the server as playback starts.
+                    // Background scrub previews aren't shown here, so skip them; keep container
+                    // attachments enabled (read asynchronously after first frame) for embedded MKV fonts,
+                    // and preserve ASS/SSA markup so styled anime subtitles render faithfully.
                     options.generatesBackgroundScrubPreviews = false
-                    options.skipsContainerAttachments = true
+                    options.skipsContainerAttachments = false
+                    options.preserveASSMarkup = true
                     if !isLive { options.probesize = Self.probeBytes }
                     options.preferredAudioLanguages = [PlaybackLanguagePreferences.audio].compactMap { $0 }
                     options.preferredSubtitleLanguages = [PlaybackLanguagePreferences.subtitles]
@@ -363,6 +383,12 @@ final class AetherPlaybackController {
         guard id == -1 || subtitleTracks.contains(where: { $0.id == id }), !stopped else { return }
         if id == -1 { engine?.clearSubtitle() } else { engine?.selectSubtitleTrack(index: Int(id)) }
         synchronize()
+    }
+
+    func setStyledSubtitles(_ enabled: Bool) {
+        guard !stopped, usesStyledSubtitles != enabled else { return }
+        usesStyledSubtitles = enabled
+        SubtitleStylePreferences.useStyledSubtitles = enabled
     }
 
     func setSpeed(_ value: Float) {
@@ -534,6 +560,9 @@ final class AetherPlaybackController {
         externalScreen = nil
         nowPlaying?.invalidate()
         nowPlaying = nil
+        fontRegistry.unregisterAll()
+        cachedASSHeader = nil
+        activeASSStyleSheet = nil
         let engine = engine
         let lease = audioSessionLease
         let subtitles = downloadedSubtitles
@@ -590,6 +619,14 @@ final class AetherPlaybackController {
         if subtitleTracks != subtitles { subtitleTracks = subtitles }
         let subtitle = engine.activeSubtitleTrackIndex.flatMap(Int32.init(exactly:)) ?? -1
         if selectedSubtitle != subtitle { selectedSubtitle = subtitle }
+        let activeTrack = subtitle == -1 ? nil : engine.subtitleTracks.first(where: { $0.id == Int(subtitle) })
+        let assHeader: String? = activeTrack.flatMap { track in
+            track.assHeader ?? (track.isExternal ? engine.sidecarASSHeader : nil)
+        }
+        if cachedASSHeader != assHeader {
+            cachedASSHeader = assHeader
+            activeASSStyleSheet = assHeader.map(ASSStyleSheet.init(header:))
+        }
         let time = engine.sourceTime
         let active =
             engine.videoRoute == .remoteBypass

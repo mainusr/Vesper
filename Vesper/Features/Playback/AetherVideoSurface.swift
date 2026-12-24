@@ -27,7 +27,6 @@ struct AetherVideoSurface: View {
             if !controller.pictureInPictureState.isPresented, showsSubtitles {
                 GeometryReader { geometry in
                     let cues = controller.activeSubtitleCues
-                    let text = cues.compactMap(\.text).joined(separator: "\n")
                     ForEach(cues) { cue in
                         if case .image(let subtitle) = cue.body {
                             let rect = subtitleRect(subtitle, size: geometry.size)
@@ -40,26 +39,49 @@ struct AetherVideoSurface: View {
                                         ? 0 : 1)
                         }
                     }
-                    if !text.isEmpty {
-                        VStack {
-                            Spacer()
-                            // A TV is seen from across the room, so its text grows with the screen.
-                            let size: CGFloat =
-                                externalSurface == nil ? 22 : max(22, geometry.size.height * 0.045)
-                            Text(text).font(.system(size: size, weight: .medium)).multilineTextAlignment(
-                                .center
-                            )
-                            .foregroundStyle(.white).padding(.horizontal, 8).padding(.vertical, 4)
-                            .background(.black.opacity(0.5), in: RoundedRectangle(cornerRadius: 6))
-                            .padding(.horizontal, 42)
-                            .padding(.bottom, subtitleBottom)
-                            .opacity(controlsHeight > subtitleBottom ? 0 : 1)
-                        }.frame(maxWidth: .infinity, maxHeight: .infinity)
+                    if controller.usesStyledSubtitles {
+                        StyledSubtitleOverlay(
+                            cues: cues,
+                            styleSheet: controller.activeASSStyleSheet,
+                            fontRegistry: controller.fontRegistry,
+                            fontGeneration: controller.embeddedFontGeneration,
+                            videoAspect: controller.videoAspect,
+                            fillsScreen: controller.fillsScreen,
+                            controlsHeight: controlsHeight,
+                            subtitleBottom: subtitleBottom,
+                            isExternalDisplay: externalSurface != nil
+                        )
+                        .frame(width: geometry.size.width, height: geometry.size.height)
+                    } else {
+                        let text = plainSubtitleText(from: cues, isASS: controller.activeASSStyleSheet != nil)
+                        if !text.isEmpty {
+                            VStack {
+                                Spacer()
+                                // A TV is seen from across the room, so its text grows with the screen.
+                                let size: CGFloat =
+                                    externalSurface == nil ? 22 : max(22, geometry.size.height * 0.045)
+                                Text(text).font(.system(size: size, weight: .medium)).multilineTextAlignment(
+                                    .center
+                                )
+                                .foregroundStyle(.white).padding(.horizontal, 8).padding(.vertical, 4)
+                                .background(.black.opacity(0.5), in: RoundedRectangle(cornerRadius: 6))
+                                .padding(.horizontal, 42)
+                                .padding(.bottom, subtitleBottom)
+                                .opacity(controlsHeight > subtitleBottom ? 0 : 1)
+                            }.frame(maxWidth: .infinity, maxHeight: .infinity)
+                        }
                     }
                 }.allowsHitTesting(false)
                     .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: controlsHeight)
             }
         }
+    }
+
+    private func plainSubtitleText(from cues: [SubtitleCue], isASS: Bool) -> String {
+        cues.compactMap { cue -> String? in
+            guard let raw = cue.text else { return nil }
+            return isASS ? ASSEventParser.plainText(fromRawEventText: raw) : raw
+        }.joined(separator: "\n")
     }
 
     private func subtitleRect(_ subtitle: SubtitleImage, size: CGSize) -> CGRect {

@@ -44,10 +44,19 @@ import VesperCore
                         controller.selectSubtitle(track.id)
                     }
                 })
+        let subtitleStyling = UIAction(
+            title: "Subtitle Styling", image: UIImage(systemName: "textformat"),
+            state: controller.usesStyledSubtitles ? .on : .off
+        ) { _ in
+            Haptics.play(.selection)
+            controller.setStyledSubtitles(!controller.usesStyledSubtitles)
+            changed()
+        }
         let onlineSubtitles = UIAction(
             title: "Fetch Subtitles", image: UIImage(systemName: "magnifyingglass"),
             attributes: canFetchSubtitles ? [] : .disabled
         ) { _ in fetchSubtitles() }
+        let subtitleActions = UIMenu(options: .displayInline, children: [subtitleStyling, onlineSubtitles])
         let otherPlayers = UIMenu(
             options: .displayInline,
             children: players.filter { $0 != .aether }.map { player in
@@ -59,7 +68,7 @@ import VesperCore
             speed, audio,
             UIMenu(
                 title: "Subtitles", image: UIImage(systemName: "captions.bubble"),
-                children: subtitles.children + [onlineSubtitles]), otherPlayers,
+                children: subtitles.children + [subtitleActions]), otherPlayers,
         ])
     }
 
