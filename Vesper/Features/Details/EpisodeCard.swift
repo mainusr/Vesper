@@ -8,6 +8,8 @@ struct EpisodeShelf: View {
     let play: (Episode) -> Void
     var chooseOnline: ((Episode) -> Void)? = nil
     var download: ((Episode) -> Void)? = nil
+    var hasPreviousEpisodes: ((Episode) -> Bool)? = nil
+    var markPreviousWatched: ((Episode) -> Void)? = nil
     let showDescription: (Episode) -> Void
     @State private var position = ScrollPosition(idType: String.self, edge: .leading)
     @State private var prefetch = ArtworkPrefetchState()
@@ -35,7 +37,9 @@ struct EpisodeShelf: View {
                         media: media, episode: episode,
                         play: { play(episode) }, showDescription: { showDescription(episode) },
                         chooseOnline: chooseOnline.map { action in { action(episode) } },
-                        download: download.map { action in { action(episode) } }
+                        download: download.map { action in { action(episode) } },
+                        markPreviousWatched: (hasPreviousEpisodes?(episode) ?? false)
+                            ? markPreviousWatched.map { action in { action(episode) } } : nil
                     )
                     .shelfScrollMotion()
                     .id(episode.id)
@@ -99,6 +103,7 @@ struct EpisodeCard: View {
     let showDescription: () -> Void
     var chooseOnline: (() -> Void)? = nil
     var download: (() -> Void)? = nil
+    var markPreviousWatched: (() -> Void)? = nil
     @ScaledMetric(relativeTo: .body) private var cardWidth = 240.0
     @ScaledMetric(relativeTo: .body) private var cardHeight = 248.0
     /// The caption's height, for where the frosted strip behind it begins.
@@ -148,6 +153,13 @@ struct EpisodeCard: View {
         }
         if WatchProgress.supports(media), media.type == "series" {
             actions.append(.toggleWatched(watched) { store.setWatched($0, for: media, episode: episode) })
+            if let markPreviousWatched {
+                actions.append(
+                    TitlePreviewAction(
+                        title: "Mark All Previous as Watched",
+                        systemImage: "checklist.checked",
+                        perform: markPreviousWatched))
+            }
         }
         if let overview = episode.overview, !overview.isEmpty {
             actions.append(

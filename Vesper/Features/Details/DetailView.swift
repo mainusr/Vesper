@@ -389,10 +389,73 @@ struct DetailView: View {
                             VideoSelection(episode: $0), intent: .playback, allowRememberedSource: false)
                     },
                     download: { download($0) },
+                    hasPreviousEpisodes: { hasPreviousEpisodes(before: $0) },
+                    markPreviousWatched: { markPreviousWatched(before: $0) },
                     showDescription: { episodeAbout = $0 }
                 )
                 .padding(.horizontal, -20).id(season)
             }
         }.padding(.horizontal, -4)
+    }
+
+    private func hasPreviousEpisodes(before target: Episode) -> Bool {
+        if let targetSeason = target.season, let targetNumber = target.episode {
+            if episodes.contains(where: {
+                $0.season == targetSeason && ($0.episode ?? Int.max) < targetNumber
+            }) {
+                return true
+            }
+            if targetSeason > 1, seasons.contains(where: { $0 > 0 && $0 < targetSeason }) {
+                return true
+            }
+            return false
+        }
+        guard let index = episodes.firstIndex(where: { $0.id == target.id }) else { return false }
+        return index > 0
+    }
+
+    private func markPreviousWatched(before target: Episode) {
+        let currentMedia = media
+        let currentEnrichment = enrichment
+        let currentEpisodes = episodes
+        let earlierSeasons: [Int] =
+            if let targetSeason = target.season, targetSeason > 1 {
+                seasons.filter { $0 > 0 && $0 < targetSeason }.sorted()
+            } else {
+                []
+            }
+
+        var immediate: [Episode]
+        if let targetSeason = target.season, let targetNumber = target.episode {
+            immediate = currentEpisodes.filter {
+                $0.season == targetSeason && ($0.episode ?? Int.max) < targetNumber
+            }
+        } else if let index = currentEpisodes.firstIndex(where: { $0.id == target.id }) {
+            immediate = Array(currentEpisodes.prefix(index))
+        } else {
+            immediate = []
+        }
+
+        if !immediate.isEmpty {
+            store.markWatched(immediate, for: currentMedia)
+        }
+        guard !earlierSeasons.isEmpty else { return }
+
+        Task {
+            var prior: [Episode] = []
+            for priorSeason in earlierSeasons {
+                if let currentEnrichment,
+                    let loaded = try? await store.episodes(
+                        for: currentMedia, details: currentEnrichment, season: priorSeason)
+                {
+                    prior.append(contentsOf: loaded)
+                } else {
+                    prior.append(contentsOf: (currentMedia.videos ?? []).filter { $0.season == priorSeason })
+                }
+            }
+            if !prior.isEmpty {
+                store.markWatched(prior, for: currentMedia)
+            }
+        }
     }
 }
