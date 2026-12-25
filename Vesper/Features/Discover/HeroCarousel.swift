@@ -199,8 +199,11 @@ struct HeroCarousel: View {
         }
         .overlay(alignment: .bottom) {
             if items.count > 1 {
-                HeroPageDots(items: items, position: horizontalPage, select: select)
-                    .padding(.bottom, 4 + bottomClearance)
+                HeroPageDots(
+                    items: items, position: horizontalPage, advances: advances, duration: 7,
+                    select: select
+                )
+                .padding(.bottom, 4 + bottomClearance)
             }
         }
     }
@@ -302,29 +305,58 @@ struct HeroPageFade: ViewModifier {
     }
 }
 
-/// The hero's page dots. They follow the swipe, lighting the page nearer the finger.
+/// Apple TV-style page indicator: the active dot expands smoothly into a capsule with a live
+/// progress fill synced to the carousel's auto-advance timer.
 private struct HeroPageDots: View {
     let items: [MediaItem]
     let position: ImmersiveArtworkPage
+    let advances: Bool
+    let duration: Double
     let select: (MediaItem) -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var progress: CGFloat = 0
+
+    private let dotSize: CGFloat = 7.5
+    private let pillWidth: CGFloat = 30
 
     var body: some View {
         let current = Int(max(0, position.value).rounded()) % items.count
-        HStack(spacing: 2) {
+        HStack(spacing: 0) {
             ForEach(Array(items.enumerated()), id: \.element.key) { index, item in
+                let isCurrent = index == current
                 Button {
                     select(item)
                 } label: {
-                    Circle()
-                        .fill(.white.opacity(index == current ? 1 : 0.35))
-                        .frame(width: 5, height: 5).padding(.horizontal, 3).padding(.vertical, 5)
+                    ZStack(alignment: .leading) {
+                        Capsule()
+                            .fill(.white.opacity(isCurrent ? 0.32 : 0.38))
+                        if isCurrent {
+                            Capsule()
+                                .fill(.white)
+                                .frame(width: pillWidth * (advances && !reduceMotion ? progress : 1))
+                        }
+                    }
+                    .frame(width: isCurrent ? pillWidth : dotSize, height: dotSize)
+                    .clipShape(Capsule())
+                    .padding(.horizontal, 4)
+                    .padding(.vertical, 6)
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Page \(index + 1) of \(items.count), \(item.name)")
-                .accessibilityAddTraits(index == current ? .isSelected : [])
+                .accessibilityAddTraits(isCurrent ? .isSelected : [])
             }
         }
-        .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: current)
+        .animation(reduceMotion ? nil : .spring(duration: 0.35, bounce: 0.12), value: current)
+        .task(id: "\(current):\(advances):\(reduceMotion)") {
+            var reset = Transaction()
+            reset.disablesAnimations = true
+            withTransaction(reset) { progress = 0 }
+            guard advances, !reduceMotion else { return }
+            try? await Task.sleep(for: .milliseconds(30))
+            guard !Task.isCancelled, advances else { return }
+            withAnimation(.linear(duration: max(0.1, duration - 0.03))) {
+                progress = 1
+            }
+        }
     }
 }
