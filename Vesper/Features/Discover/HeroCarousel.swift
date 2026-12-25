@@ -183,7 +183,7 @@ struct HeroCarousel: View {
         ) { await prepareTitles() }
         .prefetchArtwork(nearbyArtwork)
         .preparesTitlePages(nearbyItems)
-        .onScrollVisibilityChange(threshold: 0.5) { onScreen = $0 }
+        .onScrollVisibilityChange(threshold: 0.01) { onScreen = $0 }
         .onAppear { onScreen = true }
         .onDisappear { onScreen = false }
         // Any page change, by hand or by timer, restarts the wait.
