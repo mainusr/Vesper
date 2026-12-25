@@ -25,6 +25,40 @@ extension AppStore {
         userDataChanged()
     }
 
+    /// Marks multiple episodes watched in one batch while keeping local history, Trakt, and SIMKL in sync.
+    func markWatched(_ episodes: [Episode], for item: MediaItem) {
+        let pending = episodes.filter { !isWatched(item, episode: $0) }
+        guard !pending.isEmpty else { return }
+        let revision = trakt.connectionRevision
+        let simklRevision = simkl.connectionRevision
+        let simklConnected = simkl.isConnected
+        let work = pending.map { episode in
+            (
+                episode: episode,
+                saved: history.setWatched(true, for: item, episode: episode)
+            )
+        }
+        Task {
+            var syncedAny = false
+            for entry in work {
+                guard await entry.saved.value else { continue }
+                let videoID = entry.episode.watchHistoryID(for: item)
+                if simklConnected, simklRevision == simkl.connectionRevision {
+                    simkl.setWatched(true, media: item, videoID: videoID)
+                    syncedAny = true
+                }
+                if revision == trakt.connectionRevision {
+                    let change = TraktHistoryChange(media: item, videoID: videoID, action: .watched)
+                    trakt.enqueue(change, history: history)
+                }
+            }
+            if syncedAny, simklRevision == simkl.connectionRevision {
+                await simkl.synchronize(history: history, force: true)
+            }
+        }
+        userDataChanged()
+    }
+
     func syncSimkl() async { await simkl.synchronize(history: history, force: true) }
 
     func connectTrakt() { trakt.startSignIn(history: history) }
