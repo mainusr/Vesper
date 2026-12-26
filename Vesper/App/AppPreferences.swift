@@ -25,16 +25,10 @@ enum PlaybackLanguagePreferences {
 /// outlines, and positioning) instead of plain white text on a dark box. Defaults to true.
 enum SubtitleStylePreferences {
     static let styledSubtitlesKey = "useStyledSubtitles"
-    static let styledSubtitlesInPiPKey = "useStyledSubtitlesInPiP"
 
     static var useStyledSubtitles: Bool {
         get { UserDefaults.standard.object(forKey: styledSubtitlesKey) as? Bool ?? true }
         set { UserDefaults.standard.set(newValue, forKey: styledSubtitlesKey) }
-    }
-
-    static var useStyledSubtitlesInPiP: Bool {
-        get { UserDefaults.standard.object(forKey: styledSubtitlesInPiPKey) as? Bool ?? true }
-        set { UserDefaults.standard.set(newValue, forKey: styledSubtitlesInPiPKey) }
     }
 }
 
