@@ -24,54 +24,6 @@ PATCHES = [
         }
 """,
     ),
-    (
-        "Sources/AetherEngine/AetherEngine.swift",
-        """        softwareHost?.updateSubtitleCompositor(cues: subtitleCues + secondarySubtitleCues,
-            enabled: pictureInPictureActive, delaySeconds: seconds)""",
-        """        softwareHost?.updateSubtitleCompositor(cues: subtitleCues + secondarySubtitleCues,
-            enabled: pictureInPictureActive && !suppressesSoftwarePiPSubtitles, delaySeconds: seconds)""",
-    ),
-    (
-        "Sources/AetherEngine/AetherEngine.swift",
-        """    public var pictureInPictureActive = false {
-        didSet {
-            #if os(macOS)
-            updatePictureInPictureTracking()
-            #endif
-            updatePictureFit()
-            nativeHost?.pictureInPictureActive = pictureInPictureActive
-            // SW-PiP Phase C: flip the frame compositor with the PiP state so subtitles appear in the
-            // window and never double-draw under the fullscreen host overlay.
-            softwareHost?.updateSubtitleCompositor(cues: subtitleCues + secondarySubtitleCues, enabled: pictureInPictureActive, delaySeconds: softwareSubtitleDelaySeconds)""",
-        """    /// When true, the host draws its own styled subtitle overlay inside the PiP window, so the
-    /// software compositor suppresses its plain-text burn-in to avoid double subtitles.
-    public var suppressesSoftwarePiPSubtitles = false {
-        didSet {
-            guard suppressesSoftwarePiPSubtitles != oldValue else { return }
-            softwareHost?.updateSubtitleCompositor(
-                cues: subtitleCues + secondarySubtitleCues,
-                enabled: pictureInPictureActive && !suppressesSoftwarePiPSubtitles,
-                delaySeconds: softwareSubtitleDelaySeconds)
-        }
-    }
-    public var pictureInPictureActive = false {
-        didSet {
-            #if os(macOS)
-            updatePictureInPictureTracking()
-            #endif
-            updatePictureFit()
-            nativeHost?.pictureInPictureActive = pictureInPictureActive
-            // SW-PiP Phase C: flip the frame compositor with the PiP state so subtitles appear in the
-            // window and never double-draw under the fullscreen host overlay.
-            softwareHost?.updateSubtitleCompositor(cues: subtitleCues + secondarySubtitleCues, enabled: pictureInPictureActive && !suppressesSoftwarePiPSubtitles, delaySeconds: softwareSubtitleDelaySeconds)""",
-    ),
-    (
-        "Sources/AetherEngine/AetherEngine+Loading.swift",
-        """                host.updateSubtitleCompositor(cues: primary + secondary, enabled: self.pictureInPictureActive,
-                                              delaySeconds: self.softwareSubtitleDelaySeconds)""",
-        """                host.updateSubtitleCompositor(cues: primary + secondary, enabled: self.pictureInPictureActive && !self.suppressesSoftwarePiPSubtitles,
-                                              delaySeconds: self.softwareSubtitleDelaySeconds)""",
-    ),
 ]
 
 
