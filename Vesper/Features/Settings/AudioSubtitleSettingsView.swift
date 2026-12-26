@@ -6,6 +6,7 @@ struct AudioSubtitleSettingsView: View {
     @AppStorage(PlaybackLanguagePreferences.audioKey) private var audio = ""
     @AppStorage(PlaybackLanguagePreferences.subtitlesKey) private var subtitles = ""
     @AppStorage(SubtitleStylePreferences.styledSubtitlesKey) private var styledSubtitles = true
+    @AppStorage(SubtitleStylePreferences.styledSubtitlesInPiPKey) private var styledSubtitlesInPiP = true
 
     var body: some View {
         Form {
@@ -22,6 +23,12 @@ struct AudioSubtitleSettingsView: View {
                     "Subtitle Styling",
                     detail: "Show custom fonts, colors, and positioning from ASS/SSA and styled subtitles",
                     isOn: $styledSubtitles)
+                if styledSubtitles {
+                    SettingsToggle(
+                        "Keep Styling in Picture in Picture",
+                        detail: "Show styled subtitles inside the floating PiP window",
+                        isOn: $styledSubtitlesInPiP)
+                }
             } header: {
                 Text("Subtitle Appearance")
             } footer: {
