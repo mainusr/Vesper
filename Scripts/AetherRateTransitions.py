@@ -117,20 +117,17 @@ PATCHES = [
         if let cacheHit {
             overlay = cacheHit
         } else {
-            let customImage: CGImage? = customRenderer.flatMap { $0(active, CGFloat(width), CGFloat(height)) }
-            guard let rendered = customImage
+            guard let rendered = customRenderer?(active, CGFloat(width), CGFloat(height))
                 ?? Self.renderOverlay(for: active, frameWidth: CGFloat(width), frameHeight: CGFloat(height),
                                       style: style) else {""",
     ),
     (
         "Sources/AetherEngine/Native/SoftwarePlaybackHost.swift",
         """import Foundation
-import AVFoundation
-import CoreMedia""",
+import AVFoundation""",
         """import Foundation
 import AVFoundation
-import CoreGraphics
-import CoreMedia""",
+import CoreGraphics""",
     ),
     (
         "Sources/AetherEngine/Native/SoftwarePlaybackHost.swift",
@@ -179,14 +176,14 @@ import CoreMedia""",
 def apply_rate_patches(destination: Path):
     # Validate every replacement before writing any. A dependency update must be reviewed,
     # not silently patched with offsets or an approximate match. Cache hits are idempotent.
-    staged: dict[Path, str] = {}
+    pending = []
     for relative, before, after in PATCHES:
         path = destination / relative
-        contents = staged[path] if path in staged else path.read_text()
+        contents = path.read_text()
         if contents.count(after) == 1 and before not in contents:
             continue
         if contents.count(before) != 1 or after in contents:
             raise RuntimeError(f"Aether rate patch no longer matches {relative}; review the pinned source.")
-        staged[path] = contents.replace(before, after, 1)
-    for path, contents in staged.items():
+        pending.append((path, contents.replace(before, after, 1)))
+    for path, contents in pending:
         path.write_text(contents)
