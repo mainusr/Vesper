@@ -1187,18 +1187,14 @@ final class StyledSubtitleOverlayView: UIView {
             scaleX = videoRect.width / event.playRes.width
             borderScale = event.scaledBorderAndShadow ? scaleY : 1.0
         } else {
-            let base: CGFloat =
-                isExternalDisplay
-                ? max(22, viewSize.height * 0.045)
-                : (viewSize.height < 260 ? max(11, viewSize.height * 0.085) : 22)
+            let base: CGFloat = isExternalDisplay ? max(22, viewSize.height * 0.045) : 22
             scaleY = base / 22.0
             scaleX = scaleY
             borderScale = scaleY
         }
 
-        let compactWindow = viewSize.height < 260
-        let marginL = event.isASS ? event.marginL * scaleX : (compactWindow ? 12 : 42)
-        let marginR = event.isASS ? event.marginR * scaleX : (compactWindow ? 12 : 42)
+        let marginL = event.isASS ? event.marginL * scaleX : 42
+        let marginR = event.isASS ? event.marginR * scaleX : 42
         let marginV = event.isASS
             ? max(event.marginV * scaleY, subtitleBottom > 28 ? 16 : 12)
             : subtitleBottom
