@@ -85,7 +85,6 @@ final class AetherPlaybackController {
     @ObservationIgnored private var pendingSeek: Double?
     @ObservationIgnored let fontRegistry = EmbeddedFontRegistry()
     @ObservationIgnored private var cachedASSHeader: String?
-    @ObservationIgnored private var lastPiPRendererKey: String?
     @ObservationIgnored private var openedAt: TimeInterval?
     @ObservationIgnored private var startSteps = PlaybackStartDiagnostics()
     /// How much of a video may be read to find its tracks. The engine's own 50 MB is spent in full on
@@ -390,28 +389,6 @@ final class AetherPlaybackController {
         guard !stopped, usesStyledSubtitles != enabled else { return }
         usesStyledSubtitles = enabled
         SubtitleStylePreferences.useStyledSubtitles = enabled
-        updateSoftwarePiPSubtitleRenderer()
-    }
-
-    private func updateSoftwarePiPSubtitleRenderer() {
-        guard let engine else { return }
-        let enabled = usesStyledSubtitles && SubtitleStylePreferences.useStyledSubtitlesInPiP
-        let key = enabled
-            ? "on|\(embeddedFontGeneration)|\(activeASSStyleSheet?.rawHeader ?? "")"
-            : "off"
-        guard key != lastPiPRendererKey else { return }
-        lastPiPRendererKey = key
-        guard enabled else {
-            engine.softwarePiPSubtitleRenderer = nil
-            return
-        }
-        let sheet = activeASSStyleSheet
-        let faces = fontRegistry.registeredFacesSnapshot
-        engine.softwarePiPSubtitleRenderer = { cues, width, height in
-            StyledSubtitlePiPRenderer.renderImage(
-                cues: cues, styleSheet: sheet, registeredFaces: faces,
-                frameWidth: width, frameHeight: height)
-        }
     }
 
     func setSpeed(_ value: Float) {
@@ -667,7 +644,6 @@ final class AetherPlaybackController {
             applyPlaybackRate()
         }
         ScreenAwake.set(idleTimerID, active: isPlaying)
-        updateSoftwarePiPSubtitleRenderer()
         pictureInPicture.configure(owner: self)
         reportProgress(force: hasEnded)
         reportScrobble()

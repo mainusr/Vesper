@@ -22,6 +22,7 @@ final class NativePictureInPicture: NSObject {
     @ObservationIgnored private var restorationCompletion: ((Bool) -> Void)?
     @ObservationIgnored private var restorationID: UUID?
     @ObservationIgnored private var lastPlayback: PlaybackSnapshot?
+    @ObservationIgnored private var pipSubtitleView: StyledSubtitleOverlayView?
 
     private struct PlaybackSnapshot: Equatable {
         let paused: Bool
@@ -51,6 +52,11 @@ final class NativePictureInPicture: NSObject {
                 lastPlayback = snapshot
                 controller?.invalidatePlaybackState()
             }
+        }
+        if state.isPresented {
+            syncPiPSubtitles(owner: owner)
+        } else if pipSubtitleView != nil {
+            detachPiPSubtitles()
         }
     }
 
@@ -203,11 +209,94 @@ final class NativePictureInPicture: NSObject {
         if previous?.isPictureInPictureActive == true { previous?.stopPictureInPicture() }
         nativeLayer = nil
         softwareSource = nil
+        detachPiPSubtitles()
         owner?.setPictureInPicture(false)
         policy.reset()
         let completions = shutdownCompletions
         shutdownCompletions = []
         for completion in completions { completion() }
+    }
+}
+
+extension NativePictureInPicture {
+    private func findPiPWindow() -> UIWindow? {
+        for scene in UIApplication.shared.connectedScenes {
+            guard let windowScene = scene as? UIWindowScene else { continue }
+            if let hosted = windowScene.windows.first(where: {
+                String(describing: type(of: $0)).contains("PGHostedWindow")
+            }) {
+                return hosted
+            }
+        }
+        if let legacyWindows = UIApplication.shared.value(forKey: "windows") as? [UIWindow],
+            let hosted = legacyWindows.first(where: {
+                String(describing: type(of: $0)).contains("PGHostedWindow")
+            })
+        {
+            return hosted
+        }
+        return nil
+    }
+
+    private func syncPiPSubtitles(owner: AetherPlaybackController) {
+        let wantsStyledPiP =
+            owner.usesStyledSubtitles && SubtitleStylePreferences.useStyledSubtitlesInPiP
+        guard wantsStyledPiP else {
+            detachPiPSubtitles()
+            return
+        }
+
+        let overlay: StyledSubtitleOverlayView
+        if let existing = pipSubtitleView, existing.superview != nil {
+            overlay = existing
+        } else if let pipWindow = findPiPWindow() {
+            let view = StyledSubtitleOverlayView()
+            view.isOpaque = false
+            view.backgroundColor = .clear
+            view.isUserInteractionEnabled = false
+            view.contentMode = .redraw
+            view.translatesAutoresizingMaskIntoConstraints = false
+            pipWindow.addSubview(view)
+            NSLayoutConstraint.activate([
+                view.topAnchor.constraint(equalTo: pipWindow.topAnchor),
+                view.bottomAnchor.constraint(equalTo: pipWindow.bottomAnchor),
+                view.leadingAnchor.constraint(equalTo: pipWindow.leadingAnchor),
+                view.trailingAnchor.constraint(equalTo: pipWindow.trailingAnchor),
+            ])
+            pipSubtitleView = view
+            overlay = view
+        } else {
+            // Fall back to AetherEngine's built-in PiP subtitles if the PiP window isn't available.
+            owner.engine?.suppressesSoftwarePiPSubtitles = false
+            return
+        }
+
+        let cues = owner.activeSubtitleCues
+        let hasImageCues = cues.contains {
+            if case .image = $0.body { return true }
+            return false
+        }
+        owner.engine?.suppressesSoftwarePiPSubtitles = !hasImageCues
+        if !hasImageCues {
+            owner.engine?.setNativeSubtitleRendering(false)
+        }
+        overlay.update(
+            cues: cues,
+            styleSheet: owner.activeASSStyleSheet,
+            fontRegistry: owner.fontRegistry,
+            fontGeneration: owner.embeddedFontGeneration,
+            videoAspect: owner.videoAspect,
+            fillsScreen: false,
+            controlsHeight: 0,
+            subtitleBottom: 10,
+            isExternalDisplay: false
+        )
+    }
+
+    private func detachPiPSubtitles() {
+        pipSubtitleView?.removeFromSuperview()
+        pipSubtitleView = nil
+        owner?.engine?.suppressesSoftwarePiPSubtitles = false
     }
 }
 
@@ -217,21 +306,28 @@ extension NativePictureInPicture: @MainActor AVPictureInPictureControllerDelegat
         cancelBackgroundHandoff()
         policy.willStart()
         owner?.setPictureInPicture(true)
+        if let owner { syncPiPSubtitles(owner: owner) }
     }
 
     func pictureInPictureControllerDidStartPictureInPicture(_ controller: AVPictureInPictureController) {
         guard self.controller === controller else { return }
         policy.started()
-        if invalidating { controller.stopPictureInPicture() }
+        if invalidating {
+            controller.stopPictureInPicture()
+        } else if let owner {
+            syncPiPSubtitles(owner: owner)
+        }
     }
 
     func pictureInPictureControllerWillStopPictureInPicture(_ controller: AVPictureInPictureController) {
         guard self.controller === controller else { return }
+        detachPiPSubtitles()
         policy.willStop()
     }
 
     func pictureInPictureControllerDidStopPictureInPicture(_ controller: AVPictureInPictureController) {
         guard self.controller === controller else { return }
+        detachPiPSubtitles()
         owner?.setPictureInPicture(false)
         let shouldPause = policy.stopped()
         completeRestoration(false)
@@ -249,6 +345,7 @@ extension NativePictureInPicture: @MainActor AVPictureInPictureControllerDelegat
         guard self.controller === controller else { return }
         cancelBackgroundHandoff()
         completeRestoration(false)
+        detachPiPSubtitles()
         owner?.setPictureInPicture(false)
         policy.reset()
         if invalidating {
