@@ -1,0 +1,48 @@
+workflows:
+  vesper-ios:
+    name: Vesper iOS IPA
+    instance_type: mac_mini_m2
+    max_build_duration: 45
+    environment:
+      xcode: latest
+      # Optional: to bake a built-in TMDB key into Vesper.ipa, add a secret
+      # `VESPER_TMDB_KEY` in Codemagic App settings -> Environment variables
+      # under a group (e.g. `vesper_secrets`) and uncomment below:
+      # groups:
+      #   - vesper_secrets
+    cache:
+      cache_paths:
+        - $HOME/.cache/vesper
+        - $CM_BUILD_DIR/.build/xcode/Vesper/DerivedData/CompilationCache.noindex
+    triggering:
+      events:
+        - push
+      branch_patterns:
+        - pattern: main
+          include: true
+          source: true
+      cancel_previous_builds: true
+    scripts:
+      - name: Check toolchain
+        script: |
+          #!/usr/bin/env bash
+          set -euo pipefail
+          xcodebuild -version
+          swift --version
+          xcrun --sdk iphoneos --show-sdk-version
+          python3 --version
+      - name: Prepare AetherEngine dependencies
+        script: |
+          #!/usr/bin/env bash
+          set -euo pipefail
+          XDG_CACHE_HOME="$HOME/.cache/vesper" python3 -B Scripts/PrepareAetherEngine.py
+      - name: Build, optimize, and verify unsigned IPA
+        script: |
+          #!/usr/bin/env bash
+          set -euo pipefail
+          mkdir -p xtool
+          bash Scripts/BuildXcodeIPA.sh 2>&1 | tee xtool/build.log
+    artifacts:
+      - xtool/Vesper.ipa
+      - xtool/Vesper.sha256
+      - xtool/build.log
