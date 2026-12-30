@@ -18,7 +18,6 @@ enum StreamPickerIntent { case playback, download }
 /// - `StreamPickerView+Loading.swift`: asking add-ons and NZB Finder, and resuming from the last source.
 /// - `StreamPickerView+Playback.swift`: opening a source, and what happens when the player closes.
 struct StreamPickerView: View {
-    @State var showingPreparation = false
     @State var preparationPresented = false
     @Environment(AppStore.self) var store
     @Environment(\.accessibilityReduceMotion) var reduceMotion
@@ -161,7 +160,6 @@ struct StreamPickerView: View {
         }
         .onChange(of: isPreparingUsenet) { _, preparing in
             if preparing { preparationPresented = true }
-            showingPreparation = preparing
         }
         .background { preparationScreen }
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: isPreparingUsenet)
@@ -185,7 +183,6 @@ struct StreamPickerView: View {
     private var preparationScreen: some View {
         let stage = usenet.preparing ? usenet.stage : .preparing
         return UsenetPreparationScreen(
-            isPresented: showingPreparation,
             isActive: {
                 let preparing = usenet.preparing
                 return launchingUsenet || preparing

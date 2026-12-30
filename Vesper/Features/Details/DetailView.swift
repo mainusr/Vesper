@@ -79,10 +79,6 @@ struct DetailView: View {
 
     private var isLive: Bool { model.isLive }
 
-    private var toolbarDivider: some View {
-        Rectangle().fill(.primary.opacity(0.25)).frame(width: 1, height: 22)
-    }
-
     /// Above the title: what is new about a series.
     private var releaseBadge: String? {
         guard media.type == "series", !isLive else { return nil }
@@ -106,7 +102,19 @@ struct DetailView: View {
 
     var body: some View {
         page
-            .toolbar { ToolbarItem(placement: .topBarTrailing) { toolbarButtons } }
+            .toolbar {
+                if isWide {
+                    ToolbarItem(placement: .topBarTrailing) { DetailLibraryButton(media: media) }
+                }
+                ToolbarItem(placement: .topBarTrailing) {
+                    DetailDownloadButton(
+                        media: media, choice: model.playButtonChoice(),
+                        ready: !isLive && !loading && !enriching && !episodePending,
+                        show: { showingDownloads = true },
+                        download: { openSources(VideoSelection(choice: $0), intent: .download) }
+                    )
+                }
+            }
             .downloadedPlayback(router, knownEpisodes: episodes, showPage: show) {
                 openSources(VideoSelection(episode: $0), intent: .playback)
             }
@@ -187,25 +195,6 @@ struct DetailView: View {
         }
     }
 
-    private var toolbarButtons: some View {
-        HStack(spacing: 0) {
-            if isWide {
-                DetailLibraryButton(media: media).frame(width: 44, height: 44)
-                toolbarDivider
-            }
-            DetailDownloadButton(
-                media: media, choice: model.playButtonChoice(),
-                ready: !isLive && !loading && !enriching && !episodePending,
-                show: { showingDownloads = true },
-                download: { openSources(VideoSelection(choice: $0), intent: .download) }
-            )
-            // On an iPhone it is alone, and as round as the back button.
-            .frame(width: isWide ? 44 : 36)
-        }
-        .font(.headline).foregroundStyle(.primary).buttonStyle(.plain)
-        .fixedSize(horizontal: true, vertical: true)
-    }
-
     // MARK: - What makes the page load again
 
     /// Changes when the title's details do, on TMDB or in the settings.
@@ -254,12 +243,7 @@ struct DetailView: View {
         openedPage = page
     }
 
-    private var hasLocalMovie: Bool {
-        media.type == "movie"
-            && !store.downloads.candidates(
-                media: media, video: VideoSelection(id: media.playbackID, title: nil, embedded: nil)
-            ).isEmpty
-    }
+    private var hasLocalMovie: Bool { store.downloads.hasCompletedMovie(media) }
 
     private var displayMedia: MediaItem {
         // The completed-title check only changes when a download finishes, so the page isn't redrawn
@@ -318,7 +302,7 @@ struct DetailView: View {
                 || (item.id.hasPrefix("trakt:") && Int(item.id.dropFirst(6)).map { $0 > 0 } == true))
         async let downloadsReady: Void = store.downloads.ready()
         async let watchedRefresh: Void = {
-            if canRefreshEarly { await store.refreshTraktWatchedEpisodes(for: item) }
+            if canRefreshEarly { await store.refreshTrackedEpisodes(for: item) }
         }()
         if startPlayback, !didRouteInitialDownload {
             await downloadsReady
@@ -344,7 +328,7 @@ struct DetailView: View {
             if canRefreshEarly {
                 await watchedRefresh
             } else {
-                await store.refreshTraktWatchedEpisodes(for: media)
+                await store.refreshTrackedEpisodes(for: media)
             }
             guard !Task.isCancelled else { return }
             await prepareInitialEpisode()

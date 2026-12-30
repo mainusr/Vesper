@@ -1,4 +1,5 @@
 import SwiftUI
+import VesperCore
 
 struct DownloadStorageSection: View {
     var body: some View {
@@ -40,11 +41,7 @@ struct DownloadStorageSummary: View {
         }
         .accessibilityElement(children: .combine)
         .task(id: saved) {
-            free = await Task.detached {
-                let home = URL(filePath: NSHomeDirectory())
-                let values = try? home.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey])
-                return values?.volumeAvailableCapacityForImportantUsage ?? 0
-            }.value
+            free = await Task.detached { PersistenceIO.availableBytes() ?? 0 }.value
         }
     }
 }

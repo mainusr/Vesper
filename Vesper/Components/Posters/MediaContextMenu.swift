@@ -6,14 +6,25 @@ import VesperCore
 struct MediaContextMenu: ViewModifier {
     @Environment(AppStore.self) private var store
     let item: MediaItem
+    var cornerRadius: CGFloat = Design.posterCornerRadius
+    var preferBackdrop = false
     var onViewDetails: ((MediaItem) -> Void)? = nil
 
     func body(content: Content) -> some View {
-        content.titlePreview(cornerRadius: Design.posterCornerRadius) {
+        let artwork: String?
+        let aspect: CGFloat
+        if preferBackdrop {
+            let backdrop = nonEmpty(item.background)
+            artwork = backdrop ?? nonEmpty(item.poster)
+            aspect = backdrop != nil ? 16 / 9 : 2 / 3
+        } else {
+            let poster = nonEmpty(item.poster)
+            artwork = poster ?? nonEmpty(item.background)
+            aspect = poster == nil ? 16 / 9 : 2 / 3
+        }
+        return content.titlePreview(cornerRadius: cornerRadius) {
             TitlePreviewContent(
-                artwork: nonEmpty(item.poster) ?? nonEmpty(item.background),
-                artworkAspect: nonEmpty(item.poster) == nil ? 16 / 9 : 2 / 3, title: item.name,
-                details: Self.facts(item))
+                artwork: artwork, artworkAspect: aspect, title: item.name, details: Self.facts(item))
         } actions: {
             var actions: [TitlePreviewAction] = []
             if let onViewDetails {

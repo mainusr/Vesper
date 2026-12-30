@@ -93,7 +93,8 @@ struct PlayerEpisodesSection: View {
                     .overlay {
                         RoundedRectangle(cornerRadius: 12, style: .continuous)
                             .strokeBorder(
-                                .white.opacity(isPlaying ? 0.95 : 0.16), lineWidth: isPlaying ? 2 : 0.5)
+                                .white.opacity(isPlaying ? 0.95 : Design.cardBorderOpacity),
+                                lineWidth: isPlaying ? 2 : 0.5)
                     }
                 VStack(alignment: .leading, spacing: 1) {
                     Text(isPlaying ? "Now Playing" : episode.episode.map { "Episode \($0)" } ?? "Episode")
@@ -104,7 +105,7 @@ struct PlayerEpisodesSection: View {
             }
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.card)
         .accessibilityLabel("\(episode.label), \(episode.displayTitle)")
         .accessibilityValue(isPlaying ? "Now playing" : watched ? "Watched" : "Unwatched")
         .accessibilityHint(isPlaying ? "Goes back to the video" : "Plays this episode")

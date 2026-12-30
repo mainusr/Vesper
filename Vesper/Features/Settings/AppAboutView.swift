@@ -33,7 +33,7 @@ struct CreditsView: View {
                     Text(
                         "Usenet downloading, resume support and PAR2 repair adapted from SwiftNZB. RAR extraction uses Unrar.swift and UnRAR."
                     ).foregroundStyle(.secondary)
-                    NavigationLink("License") { PlayerLicenseView(name: "SwiftNZB") }
+                    NavigationLink("License") { LicenseView(name: "SwiftNZB") }
                 }
                 VStack(alignment: .leading, spacing: 12) {
                     Text("TheTVDB").font(.headline)
@@ -50,14 +50,14 @@ struct CreditsView: View {
                     Link(
                         "Source code",
                         destination: URL(string: "https://github.com/superuser404notfound/AetherEngine")!)
-                    NavigationLink("Licenses") { PlayerLicenseView(name: "AetherEngine") }
+                    NavigationLink("Licenses") { LicenseView(name: "AetherEngine") }
                 }
             }.frame(maxWidth: .infinity, alignment: .leading).padding(24)
         }.appBackground().navigationTitle("Credits").navigationBarTitleDisplayMode(.inline)
     }
 }
 
-private struct PlayerLicenseView: View {
+private struct LicenseView: View {
     let name: String
 
     private var license: String {

@@ -51,7 +51,7 @@ struct SetupUsenetSheet: View {
             .textInputAutocapitalization(.never).autocorrectionDisabled()
             .appScrollEdges().navigationTitle("Usenet").navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { Button(role: .close) { dismiss() } }
             }
             .safeAreaInset(edge: .bottom) {
                 SetupButton(title: "Connect", busy: verifier.verifying, action: connect)

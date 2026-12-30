@@ -12,8 +12,10 @@ struct PlayerMargins {
     let section: CGFloat
     private let sectionButtons: CGFloat
 
-    /// Clear of the timeline and settings button over it, where subtitles sit.
+    /// Clear of the timeline and settings button over it.
     var aboveControls: CGFloat { bottom + sectionButtons + 102 }
+    /// Right above the timeline's visible bar, where subtitles move while controls show.
+    var aboveTimeline: CGFloat { bottom + sectionButtons + PlayerTimelineBar.visualTopOffset + 9 }
     /// Right on the timeline, level with the settings button, where Skip Intro and other notes sit.
     var onTimeline: CGFloat { bottom + sectionButtons + PlayerTimelineBar.height }
 

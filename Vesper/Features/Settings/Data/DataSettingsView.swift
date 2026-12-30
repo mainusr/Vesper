@@ -158,7 +158,7 @@ private struct BackupPartsSheet: View {
             .navigationTitle("Export Backup").navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel", systemImage: "xmark") { dismiss() }
+                    Button(role: .close) { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Export", systemImage: "checkmark") {

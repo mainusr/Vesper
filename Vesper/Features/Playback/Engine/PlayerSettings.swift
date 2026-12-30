@@ -31,8 +31,8 @@ import VesperCore
                         controller.selectAudio(track.id)
                     }
                 })
-        let subtitles = UIMenu(
-            title: "Subtitles", image: UIImage(systemName: "captions.bubble"), options: .singleSelection,
+        let subtitleTrackChoices = UIMenu(
+            options: [.displayInline, .singleSelection],
             children: [
                 choice("Off", selected: controller.selectedSubtitle == -1) {
                     Haptics.play(.selection)
@@ -45,11 +45,29 @@ import VesperCore
                         controller.selectSubtitle(track.id)
                     }
                 })
+        var subtitleChildren: [UIMenuElement] = [subtitleTrackChoices]
+        let profiles = controller.captionProfiles
+        if !profiles.isEmpty {
+            let activeProfile = controller.activeCaptionProfileID
+            let styleMenu = UIMenu(
+                title: "Style", image: UIImage(systemName: "textformat"), options: .singleSelection,
+                children: profiles.map { profile in
+                    choice(profile.name, selected: activeProfile == profile.id) {
+                        Haptics.play(.selection)
+                        controller.selectCaptionProfile(profile.id)
+                    }
+                })
+            subtitleChildren.append(styleMenu)
+        }
         let onlineSubtitles = UIAction(
             title: "Fetch Subtitles", subtitle: hasSubtitleKey ? nil : "Add a SubDL key in Settings",
             image: UIImage(systemName: "magnifyingglass"),
             attributes: canFetchSubtitles && hasSubtitleKey ? [] : .disabled
         ) { _ in fetchSubtitles() }
+        subtitleChildren.append(UIMenu(options: .displayInline, children: [onlineSubtitles]))
+        let subtitles = UIMenu(
+            title: "Subtitles", image: UIImage(systemName: "captions.bubble"),
+            children: subtitleChildren)
         let otherPlayers = UIMenu(
             options: .displayInline,
             children: players.filter { $0 != .aether }.map { player in
@@ -57,12 +75,7 @@ import VesperCore
                     title: "Open in \(player.title)", image: UIImage(systemName: "arrow.up.right.square")
                 ) { _ in openIn(player) }
             })
-        return UIMenu(children: [
-            speed, audio,
-            UIMenu(
-                title: "Subtitles", image: UIImage(systemName: "captions.bubble"),
-                children: subtitles.children + [onlineSubtitles]), otherPlayers,
-        ])
+        return UIMenu(children: [speed, audio, subtitles, otherPlayers])
     }
 
     private func choice(

@@ -1,4 +1,5 @@
 import SwiftUI
+import VesperWidgetShared
 import WidgetKit
 
 enum WidgetLayout {

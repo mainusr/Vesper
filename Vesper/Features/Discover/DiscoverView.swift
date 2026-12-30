@@ -88,8 +88,8 @@ private struct ContinueWatchingSection: View {
         let records = store.showContinueWatching ? store.continueWatching : []
         if !records.isEmpty {
             VStack(alignment: .leading, spacing: 12) {
-                Text("Continue Watching").sectionHeading().padding(.horizontal, 20)
-                TipView(TitleOptionsTip()).padding(.horizontal, 20)
+                Text("Continue Watching").sectionHeading().padding(.horizontal, Design.pageMargin)
+                TipView(TitleOptionsTip()).padding(.horizontal, Design.pageMargin)
                 ContinueWatchingShelf(records: records)
             }
         }
@@ -237,11 +237,12 @@ private struct HomeCatalogShelf: View {
                 }
             } label: {
                 CatalogHeading(title: row.title)
-            }.buttonStyle(.card).accessibilityLabel("See all \(row.title)").padding(.horizontal, 20)
+            }.buttonStyle(.card).accessibilityLabel("See all \(row.title)")
+                .padding(.horizontal, Design.pageMargin)
             if let error = row.error {
                 // Rows that loaded keep their titles; only the ones that failed are asked again.
                 ErrorNotice(message: error) { Task { await store.refresh(preservingUnchanged: true) } }
-                    .padding(.horizontal, 20)
+                    .padding(.horizontal, Design.pageMargin)
             }
             if row.error == nil || !row.items.isEmpty {
                 LoadingSwap(isLoading: row.items.isEmpty && row.isLoading) {
@@ -257,16 +258,16 @@ private struct HomeCatalogShelf: View {
         if !row.items.isEmpty {
             PosterShelf(items: row.items)
         } else if case .combined(let group) = row.catalog, row.isUnavailable {
-            NavigationLink("Edit Catalog") { CombinedCatalogEditor(group: group) }.padding(.horizontal, 20)
+            NavigationLink("Edit Catalog") { CombinedCatalogEditor(group: group) }
+                .padding(.horizontal, Design.pageMargin)
         } else {
             Text("No titles in this catalog yet.").font(.subheadline).foregroundStyle(.secondary)
-                .padding(.horizontal, 20)
+                .padding(.horizontal, Design.pageMargin)
         }
     }
 }
 
 struct FeaturedCard: View {
-    @Environment(AppStore.self) private var store
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let item: MediaItem
     var presentation: HeroPresentation?
@@ -289,10 +290,8 @@ struct FeaturedCard: View {
 
     private var media: MediaItem { presentation?.media ?? item }
 
-    private var saved: Bool { store.contains(media) }
-
     /// A stacked title lines up with the rows below it.
-    private var inset: CGFloat { stacksTitle ? 20 : isLandscape ? 40 : 24 }
+    private var inset: CGFloat { stacksTitle ? Design.pageMargin : isLandscape ? 40 : 24 }
 
     var body: some View {
         ZStack(alignment: isLandscape ? .bottomLeading : .bottom) {
@@ -370,18 +369,7 @@ struct FeaturedCard: View {
                     .disabled(media.description?.isEmpty ?? true)
             }
             FeaturedPlayButton(media: media, wide: stacksTitle)
-            libraryButton.buttonStyle(HeaderCircleButtonStyle(wide: stacksTitle))
+            DetailLibraryButton(media: media).buttonStyle(HeaderCircleButtonStyle(wide: stacksTitle))
         }
-    }
-
-    private var libraryButton: some View {
-        Button {
-            Haptics.play(saved ? .light : .success)
-            store.toggleLibrary(media)
-        } label: {
-            LibraryToggleSymbol(saved: saved)
-        }
-        .accessibilityLabel(saved ? "Remove \(media.name) from library" : "Add \(media.name) to library")
-        .accessibilityValue(saved ? "Saved" : "Not saved")
     }
 }

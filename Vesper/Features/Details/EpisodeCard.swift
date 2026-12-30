@@ -104,13 +104,14 @@ struct EpisodeCard: View {
         }
     }
 
-    /// The still with the caption over its foot. Its shading, blur, corners and outline are part of the
-    /// picture.
+    /// The still with the caption over its foot. Its shading, gradual blur, corners and outline are
+    /// part of the picture.
     private var picture: some View {
         let layout = card.layout
         return ZStack(alignment: .bottomLeading) {
             CachedArtworkImage(
-                url: DownloadFiles.artworkURL(artwork), decodeSize: card.picture, fadesIn: true
+                url: DownloadFiles.artworkURL(artwork), decodeSize: card.picture(for: episode.overview),
+                fadesIn: true
             ) { phase in
                 if let image = phase.image {
                     image.resizable()
@@ -125,17 +126,22 @@ struct EpisodeCard: View {
     }
 
     private var caption: some View {
-        VStack(alignment: .leading, spacing: EpisodeCardLayout.captionSpacing) {
+        let overview = episode.overview?.trimmingCharacters(in: .whitespacesAndNewlines)
+        return VStack(alignment: .leading, spacing: EpisodeCardLayout.captionSpacing) {
             Text(episode.episode.map { "EPISODE \($0)" } ?? "EPISODE")
-                .font(.caption.weight(.bold)).foregroundStyle(.white.opacity(0.7)).lineLimit(1)
+                .font(.caption.weight(.bold)).foregroundStyle(.white.opacity(0.78)).lineLimit(1)
             Text(episode.displayTitle).font(.headline).foregroundStyle(.white).lineLimit(1)
-            Text(episode.overview ?? "")
-                .font(.subheadline).foregroundStyle(.white.opacity(0.7))
-                .lineSpacing(EpisodeCardLayout.overviewLineSpacing)
-                .lineLimit(EpisodeCardLayout.overviewLines, reservesSpace: true)
+            if let overview, !overview.isEmpty {
+                Text(overview)
+                    .font(.subheadline).foregroundStyle(.white.opacity(0.8))
+                    .lineSpacing(EpisodeCardLayout.overviewLineSpacing)
+                    .lineLimit(EpisodeCardLayout.overviewLines)
+            }
         }
+        .bakedShadow(color: .black.opacity(0.65), radius: 5, y: 0)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, 12).padding(.top, EpisodeCardLayout.captionTop)
+        .padding(.horizontal, EpisodeCardLayout.captionHorizontalPadding)
+        .padding(.top, EpisodeCardLayout.captionTop)
         .padding(.bottom, EpisodeCardLayout.captionBottom)
     }
 
@@ -165,7 +171,9 @@ struct EpisodeCard: View {
             }
             .buttonStyle(.plain).accessibilityLabel("Options for \(episode.displayTitle)")
         }
-        .foregroundStyle(.white.opacity(0.7)).padding(.horizontal, 12).padding(.bottom, 8)
+        .foregroundStyle(.white.opacity(0.85))
+        .bakedShadow(color: .black.opacity(0.55), radius: 4, y: 0)
+        .padding(.horizontal, EpisodeCardLayout.captionHorizontalPadding).padding(.bottom, 4)
     }
 
     /// Marking an episode watched pops the badge in and draws its checkmark. One that was already
@@ -173,7 +181,9 @@ struct EpisodeCard: View {
     private func watchedBadge(_ watched: Bool) -> some View {
         ZStack {
             if watched {
-                Circle().fill(.black.opacity(0.5)).frame(width: 28, height: 28)
+                Circle().fill(.black.opacity(0.5))
+                    .overlay(Circle().strokeBorder(.white.opacity(0.14), lineWidth: 0.5))
+                    .frame(width: 28, height: 28)
                     .transition(.scale(scale: 0.5).combined(with: .opacity))
                 Image(systemName: "checkmark").font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(.white)

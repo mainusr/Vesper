@@ -31,9 +31,7 @@ public actor TraktClient {
         self.persistTokens = persistTokens
         ownsSession = session == nil
         // Requests carry the account token, so never follow a redirect with it, as the other clients do.
-        let session =
-            session
-            ?? URLSession(configuration: .ephemeral, delegate: RedirectGuard(), delegateQueue: nil)
+        let session = session ?? URLSession.service()
         self.session = session
         transport = HTTPTransport(session: session, diagnostics: diagnostics)
     }

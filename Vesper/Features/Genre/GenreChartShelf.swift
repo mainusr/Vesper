@@ -23,7 +23,7 @@ struct GenreChartShelf: View {
             }
         }
         .snapsToCards(margin: Design.pageMargin, stride: width + Design.posterSpacing)
-        .scrollIndicators(.hidden).appScrollEdges()
+        .appScrollEdges()
         .prefetchArtwork(
             NetworkRecovery.shared.prefetchReach > 0
                 ? items.compactMap { $0.poster.flatMap(ArtworkURL.http) } : [], size: size)

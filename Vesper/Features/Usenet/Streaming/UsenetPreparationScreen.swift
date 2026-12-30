@@ -4,8 +4,6 @@ import UsenetEngine
 
 /// UIKit queries this controller's landscape policy for the full-screen preparation cover.
 struct UsenetPreparationScreen: UIViewControllerRepresentable {
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    let isPresented: Bool
     let isActive: @MainActor () -> Bool
     let currentStage: @MainActor () -> UsenetPreparationStage
     /// Whether there is a video to go on to once it is done.

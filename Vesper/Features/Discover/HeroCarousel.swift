@@ -53,7 +53,7 @@ struct HeroCarousel: View {
         }
         .ignoresSafeArea(.container, edges: .horizontal)
         .scrollTargetBehavior(.paging).scrollPosition(id: $selection.id)
-        .scrollIndicators(.hidden).appScrollEdges().frame(height: height)
+        .appScrollEdges().frame(height: height)
         .padding(.leading, -sideInsets.leading).padding(.trailing, -sideInsets.trailing)
         .onScrollGeometryChange(for: CGFloat.self) { geometry in
             (geometry.contentOffset.x + geometry.contentInsets.leading) / max(geometry.containerSize.width, 1)

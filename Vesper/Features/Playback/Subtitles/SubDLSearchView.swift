@@ -7,7 +7,8 @@ struct SubDLSearchView: View {
     let videoID: String?
     let select: (URL, SubDLSubtitle) -> Void
     @Environment(\.dismiss) private var dismiss
-    @AppStorage("subdlLanguage") private var language = PlaybackLanguagePreferences.subtitleSearch
+    @AppStorage(PlaybackLanguagePreferences.subdlKey) private var language = PlaybackLanguagePreferences
+        .subtitleSearch
     @State private var results: [SubDLSubtitle] = []
     @State private var error: String?
     @State private var loading = true
@@ -68,7 +69,7 @@ struct SubDLSearchView: View {
                 .pickerStyle(.menu).labelsHidden().tint(.white).disabled(selected != nil)
         }
         .padding(.horizontal, 14).padding(.vertical, 8)
-        .background(Color(white: 0.08), in: RoundedRectangle(cornerRadius: 22))
+        .background(Design.surface, in: RoundedRectangle(cornerRadius: 22))
         .overlay { RoundedRectangle(cornerRadius: 22).strokeBorder(.white.opacity(0.22), lineWidth: 1) }
     }
 

@@ -40,12 +40,11 @@ struct CatalogContentView: View {
     var body: some View {
         VStack(spacing: spacing) {
             // In the same place, so the posters don't jump up as they replace the loading ones.
-            ZStack(alignment: .top) {
+            // Also before loading has started, so a page doesn't open on "nothing found".
+            LoadingSwap(isLoading: model.items.isEmpty && model.error == nil && (model.loading || !model.hasSettled)) {
                 MediaGrid(items: model.items, onNearEnd: requestNextPage).equatable()
-                // Also before loading has started, so a page doesn't open on "nothing found".
-                if model.items.isEmpty, model.error == nil, model.loading || !model.hasSettled {
-                    SkeletonGrid()
-                }
+            } placeholder: {
+                SkeletonGrid()
             }
             if model.loading && !model.items.isEmpty {
                 Group {
@@ -66,7 +65,7 @@ struct CatalogContentView: View {
             if canLoadMore, !model.items.isEmpty {
                 AutoPaginationTrigger(load: requestNextPage).id(model.pageRevision)
             }
-        }.padding(20).frame(maxWidth: .infinity)
+        }.padding(Design.pageMargin).frame(maxWidth: .infinity)
     }
 
     private func requestNextPage() {

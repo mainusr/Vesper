@@ -29,17 +29,15 @@ struct TrendingView: View {
                         TrendingCard(item: item, rank: index + 1)
                     }
                     .buttonStyle(.menuCard).pointerLift()
-                    .modifier(MediaContextMenu(item: item))
+                    .modifier(MediaContextMenu(item: item, cornerRadius: 22, preferBackdrop: true))
                 }
             }
-            .padding(20).frame(maxWidth: .infinity)
+            .padding(Design.pageMargin).frame(maxWidth: .infinity)
             if showsFailure {
-                ContentUnavailableView {
-                    Label("Trending isn’t available right now", systemImage: "wifi.slash")
-                } actions: {
-                    Button("Try Again") { Task { await model.loadTrending(from: store) } }
-                        .buttonStyle(.glass)
+                ErrorNotice(message: "Trending isn’t available right now") {
+                    Task { await model.loadTrending(from: store) }
                 }
+                .padding(.horizontal, Design.pageMargin)
             }
         }
         // Asked again once the network is back after failing.
@@ -60,7 +58,7 @@ private struct TrendingCardFrame: ViewModifier {
         Color.clear.aspectRatio(1.6, contentMode: .fit)
             .overlay { content }
             .clipShape(shape)
-            .overlay { shape.strokeBorder(.white.opacity(0.16), lineWidth: 0.5) }
+            .overlay { shape.strokeBorder(.white.opacity(Design.cardBorderOpacity), lineWidth: 0.5) }
             .contentShape(shape)
     }
 }

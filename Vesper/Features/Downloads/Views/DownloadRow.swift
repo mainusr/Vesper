@@ -14,7 +14,6 @@ struct DownloadRow<Trailing: View>: View {
     /// What tapping the row does, if anything.
     var open: (() -> Void)? = nil
     @ViewBuilder var trailing: Trailing
-    @Environment(\.dynamicTypeSize) private var textSize
 
     var body: some View {
         HStack(spacing: 0) {
@@ -24,7 +23,7 @@ struct DownloadRow<Trailing: View>: View {
             if !selection.isOn { trailing }
         }
         // As in the TV app, names beside pictures only grow at the accessibility text sizes.
-        .dynamicTypeSize(textSize.isAccessibilitySize ? textSize : min(textSize, .large))
+        .accessibilityOnlyDynamicType()
     }
 
     private var details: some View {

@@ -62,9 +62,7 @@ import VesperCore
     }
 
     private nonisolated static func isShortOfSpace() -> Bool {
-        let home = URL(filePath: NSHomeDirectory())
-        let values = try? home.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey])
-        guard let free = values?.volumeAvailableCapacityForImportantUsage else { return false }
+        guard let free = PersistenceIO.availableBytes() else { return false }
         return free > 0 && free < lowSpace
     }
 }

@@ -1,11 +1,11 @@
 import SwiftUI
 
-/// Where the Go menu can take the front window.
-enum AppDestination { case discover, library, settings, search }
+/// The app's top-level tabs, shared between `RootView` and the Go menu.
+enum AppTab: Hashable { case discover, library, settings, search }
 
 /// The front window's way to move between its tabs, for menu bar commands.
 struct AppNavigation {
-    let go: (AppDestination) -> Void
+    let go: (AppTab) -> Void
 }
 
 extension FocusedValues {
@@ -27,8 +27,8 @@ struct AppCommands: Commands {
         }
     }
 
-    private func item(_ title: String, _ destination: AppDestination, key: KeyEquivalent) -> some View {
-        Button(title) { navigation?.go(destination) }
+    private func item(_ title: String, _ tab: AppTab, key: KeyEquivalent) -> some View {
+        Button(title) { navigation?.go(tab) }
             .keyboardShortcut(key, modifiers: .command)
             .disabled(navigation == nil)
     }

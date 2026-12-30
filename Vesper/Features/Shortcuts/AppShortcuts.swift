@@ -1,5 +1,6 @@
 import AppIntents
 import Foundation
+import VesperWidgetShared
 
 /// Links the shortcuts below open. They use the widget scheme, so `RootView` handles them in one place.
 enum AppShortcutLink {

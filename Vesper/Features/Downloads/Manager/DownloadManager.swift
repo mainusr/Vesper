@@ -144,6 +144,14 @@ import VesperCore
     func hasCompletedTitle(_ item: MediaItem) -> Bool {
         !completedAliases.isEmpty && !completedAliases.isDisjoint(with: MediaIdentity.aliases(item))
     }
+
+    /// Whether a playable local copy of this movie is already downloaded.
+    func hasCompletedMovie(_ item: MediaItem) -> Bool {
+        item.type == "movie"
+            && !candidates(
+                media: item, video: VideoSelection(id: item.playbackID, title: nil, embedded: nil)
+            ).isEmpty
+    }
     var usedBytes: Int64 { disk.savedBytes }
     var partialBytes: Int64 {
         max(

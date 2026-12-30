@@ -55,12 +55,13 @@ private struct RecentSearchRow: View {
 
     var body: some View {
         HStack(spacing: 12) {
+            let thumbnailShape = RoundedRectangle(cornerRadius: Design.thumbnailCornerRadius, style: .continuous)
             Artwork(
                 url: item.poster, decodeSize: ArtworkDecodeSize(width: 48, height: 72, scale: displayScale)
             )
-            .frame(width: 48, height: 72).clipShape(.rect(cornerRadius: 7))
+            .frame(width: 48, height: 72).clipShape(thumbnailShape)
             .overlay {
-                RoundedRectangle(cornerRadius: 7).strokeBorder(.white.opacity(0.16), lineWidth: 0.5)
+                thumbnailShape.strokeBorder(.white.opacity(Design.cardBorderOpacity), lineWidth: 0.5)
             }
             .accessibilityHidden(true)
             HStack(spacing: 0) {
@@ -74,7 +75,11 @@ private struct RecentSearchRow: View {
                     Button("Remove from Recents", systemImage: "minus.circle", action: remove)
                 } label: {
                     Image(systemName: "ellipsis").foregroundStyle(.secondary)
-                        .frame(width: 44, height: 44, alignment: .trailing).contentShape(Rectangle())
+                        .frame(
+                            width: Design.minimumHitTarget, height: Design.minimumHitTarget,
+                            alignment: .trailing
+                        )
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain).accessibilityLabel("Options for \(item.name)")
             }

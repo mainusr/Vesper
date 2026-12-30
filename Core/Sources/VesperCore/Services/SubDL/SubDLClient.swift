@@ -53,9 +53,7 @@ public actor SubDLClient {
         self.key = key.trimmingCharacters(in: .whitespacesAndNewlines)
         ownsSession = session == nil
         let session =
-            session
-            ?? URLSession(
-                configuration: .ephemeral, delegate: RedirectGuard(allows: Self.allowed), delegateQueue: nil)
+            session ?? URLSession.service(requestTimeout: 30, redirects: RedirectGuard(allows: Self.allowed))
         self.session = session
         transport = HTTPTransport(session: session, requestTimeout: 30)
     }

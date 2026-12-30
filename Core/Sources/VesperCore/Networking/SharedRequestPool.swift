@@ -11,14 +11,12 @@ public actor SharedRequestPool<Value: Sendable> {
         /// Someone is looking at it now: it stops waiting its turn behind other work.
         func promote() {
             demand.promote()
-            if #available(iOS 26, macOS 26, *) { task.escalatePriority(to: .userInitiated) }
+            task.escalatePriority(to: .userInitiated)
         }
     }
     private var requests: [String: Request] = [:]
 
     public init() {}
-
-    func subscriberCount(for key: String) -> Int { requests[key]?.waiters.count ?? 0 }
 
     public func promote(_ key: String) { requests[key]?.promote() }
 

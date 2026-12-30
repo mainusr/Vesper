@@ -12,6 +12,7 @@ struct PlayerGesturePreferences: Codable, Equatable {
 enum PlaybackLanguagePreferences {
     static let audioKey = "preferredAudioLanguage"
     static let subtitlesKey = "preferredSubtitleLanguage"
+    static let subdlKey = "subdlLanguage"
 
     static var audio: String? { value(audioKey) }
     static var subtitles: String? { value(subtitlesKey) }
@@ -122,6 +123,8 @@ enum AppPreferenceStorage {
     static func saveSetupFinished() { defaults.set(true, forKey: "setupFinished") }
 
     static func removeRetiredPreferences() {
+        let key = "retiredPreferencesCleanedV1"
+        guard !defaults.bool(forKey: key) else { return }
         defaults.removeObject(forKey: "automaticallyOpenLastStream")
         // Recent searches are now the titles opened, not the words typed.
         for key in ["recentSearches", "recentTitles"] { defaults.removeObject(forKey: key) }
@@ -133,5 +136,6 @@ enum AppPreferenceStorage {
         }
         try? FileManager.default.removeItem(
             at: LibraryStorage.url.deletingLastPathComponent().appending(path: "sync-state.json"))
+        defaults.set(true, forKey: key)
     }
 }

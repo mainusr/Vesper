@@ -270,7 +270,6 @@ public actor ArticleCache {
             Task { _ = try? await self.entry(file: file, index: index, priority: .prefetch) }
         }
     }
-    var storedBytes: Int { bytes }
     public func stop() async {
         stopped = true
         for request in pending.values { request.task.cancel() }

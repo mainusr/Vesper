@@ -1,5 +1,6 @@
 import AppIntents
 import SwiftUI
+import VesperWidgetShared
 import WidgetKit
 
 // MARK: - Configuration

@@ -101,6 +101,12 @@ final class AetherPlaybackController {
     /// How much of the video is kept in temporary files, and the watch over the room for it.
     @ObservationIgnored private var cachePlan = StreamingCache.Plan.smallest
     @ObservationIgnored private var spaceWatch: Task<Void, Never>?
+    private let captionObserver = CaptionStyleObserver()
+
+    var captionStyle: SubtitleCaptionStyle { captionObserver.style }
+    var captionProfiles: [CaptionStyleProfile] { captionObserver.profiles }
+    var activeCaptionProfileID: String { captionObserver.activeProfileID }
+    func selectCaptionProfile(_ id: String) { captionObserver.selectProfile(id) }
 
     init(
         url: URL, resumeSeconds: Double = 0, isLive: Bool = false,
@@ -286,6 +292,8 @@ final class AetherPlaybackController {
         if !isLive { options.probesize = Self.probeBytes }
         options.preferredAudioLanguages = picks.audioLanguages
         options.preferredSubtitleLanguages = picks.subtitleLanguages
+        options.prepareNativeSubtitles = true
+        options.nativeSubtitlePreferredLanguages = picks.subtitleLanguages
         return options
     }
 
@@ -574,7 +582,10 @@ final class AetherPlaybackController {
 
     // MARK: - Picture in Picture and the background
 
-    func setPictureInPicture(_ active: Bool) { engine?.pictureInPictureActive = active }
+    func setPictureInPicture(_ active: Bool) {
+        engine?.pictureInPictureActive = active
+        engine?.setNativeSubtitleRendering(active)
+    }
 
     /// Pauses because the app left the screen with no Picture in Picture to carry on in.
     func pauseForBackground() {
@@ -753,7 +764,11 @@ final class AetherPlaybackController {
         let cues =
             engine.videoRoute == .remoteBypass
             ? [] : engine.subtitleCues.filter { $0.startTime <= time && time < $0.endTime }
-        if cues.map(\.id) != activeSubtitleCues.map(\.id) { activeSubtitleCues = cues }
+        if cues.map(\.id) != activeSubtitleCues.map(\.id)
+            || cues.map(\.text) != activeSubtitleCues.map(\.text)
+        {
+            activeSubtitleCues = cues
+        }
         guard engine.sourceVideoHeight > 0 else { return }
         update(
             \.videoAspect,

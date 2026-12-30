@@ -1,6 +1,7 @@
 import CoreSpotlight
 import SwiftUI
 import VesperCore
+import VesperWidgetShared
 
 @main
 struct VesperApp: App {
@@ -65,7 +66,7 @@ struct VesperApp: App {
             store.refreshPlayers()
             store.refreshIfStale()
             WidgetPublisher.shared.schedule(store: store, delay: .zero)
-            await store.resumeTrakt()
+            await store.resumeTracking()
             await store.verifyTracking()
             guard !Task.isCancelled else { return }
             await CacheMaintenance.runIfDue()
@@ -93,7 +94,6 @@ struct VesperApp: App {
 }
 
 struct RootView: View {
-    private enum AppTab: Hashable { case discover, library, settings, search }
     @Environment(AppStore.self) private var store
     @State private var selectedTab = AppTab.discover
     @State private var searchRequest = SearchRequest()
@@ -185,15 +185,10 @@ struct RootView: View {
         }
     }
 
-    private func go(to destination: AppDestination) {
+    private func go(to tab: AppTab) {
         // It would change behind the video or sheet, with nothing to show for it.
         guard !PageCover.isShowing else { return }
-        switch destination {
-        case .discover: selectedTab = .discover
-        case .library: selectedTab = .library
-        case .settings: selectedTab = .settings
-        case .search: selectedTab = .search
-        }
+        selectedTab = tab
     }
 
     // MARK: - Opened from outside the app

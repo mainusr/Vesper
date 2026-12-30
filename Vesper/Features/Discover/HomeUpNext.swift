@@ -120,7 +120,7 @@ private struct UpNextShelf: View {
                         .onDisappear { prefetch.visibility(false, key: item.media.key, items: artwork) }
                 }
             }.scrollTargetLayout()
-        }.snapsToCards(margin: 20, stride: cardWidth + 14).scrollIndicators(.hidden).appScrollEdges()
+        }.snapsToCards(margin: Design.pageMargin, stride: cardWidth + 14).appScrollEdges()
             .onScrollVisibilityChange(threshold: 0.01) { prefetch.isVisible = $0 }
             .modifier(CardShelfPrefetch(prefetch: prefetch, artwork: artwork, titles: items.map(\.media)))
             .onDisappear { prefetch.reset() }

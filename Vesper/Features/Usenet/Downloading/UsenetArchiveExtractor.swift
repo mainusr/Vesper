@@ -137,8 +137,7 @@ enum UsenetArchiveExtractor {
 
     /// Free space for a destination, or nil when the system can't say.
     private static func availableCapacity(at url: URL) -> UInt64? {
-        let values = try? url.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey])
-        return values?.volumeAvailableCapacityForImportantUsage.map { UInt64(max(0, $0)) }
+        PersistenceIO.availableBytes(at: url).map { UInt64(max(0, $0)) }
     }
 
     /// UnRAR errors carry no message of their own — `localizedDescription` renders them as

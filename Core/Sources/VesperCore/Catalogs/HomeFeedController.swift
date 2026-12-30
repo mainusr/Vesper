@@ -192,10 +192,6 @@ public final class HomeFeedController {
         drainUpdates()
     }
 
-    func flushUpdates() async {
-        while let revalidation { await revalidation.value }
-    }
-
     private func drainUpdates() {
         guard !isLoading, revalidation == nil, !pendingUpdates.isEmpty else { return }
         let changed = pendingUpdates

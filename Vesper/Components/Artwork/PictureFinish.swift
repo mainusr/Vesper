@@ -1,3 +1,4 @@
+import CoreImage
 import SwiftUI
 import UIKit
 import VesperCore
@@ -8,6 +9,8 @@ import VesperCore
 /// blends on every frame, and an iPad shows some forty at once. Drawn beforehand, each is one picture
 /// that only moves.
 enum PictureFinish {
+    private static let ciContext = CIContext(options: [.cacheIntermediates: false])
+
     /// A length as `ArtworkFinish` keeps it, the same whatever size the picture is drawn at.
     static func thousandths(_ length: CGFloat, of width: CGFloat) -> Int {
         Int((length / max(width, 1) * 1000).rounded())
@@ -22,7 +25,7 @@ enum PictureFinish {
         case .round: return round(source, width: width)
         case .episode(let corner, let height, let caption):
             return episode(
-                picture, source, size: CGSize(width: width, height: part(height, of: width).rounded()),
+                source, size: CGSize(width: width, height: part(height, of: width).rounded()),
                 corner: part(corner, of: width), caption: part(caption, of: width))
         }
     }
@@ -49,24 +52,51 @@ enum PictureFinish {
     }
 
     private static func episode(
-        _ picture: UIImage, _ source: CGImage, size: CGSize, corner: CGFloat, caption: CGFloat
+        _ source: CGImage, size: CGSize, corner: CGFloat, caption: CGFloat
     ) -> UIImage? {
         let scale = corner / EpisodeCardLayout.cornerRadius
-        // A frosted strip behind the caption: the still, blurred, fading in just above the text.
-        let strip = min(size.height, caption + 24 * scale)
-        let top = (size.height - strip) / size.height
-        let wash = BlurWash(
-            aspect: size.width / size.height, fade: (top, top + 0.25 * strip / size.height), saturation: 1.2,
-            dim: 0.25)
-        let blur = BlurredArtworkCache.render(picture, amount: 0.06, wash: wash)?.cgImage
+        let blurTop = min(size.height, caption + 10 * scale)
+        // Aspect-fill at full card resolution first so the gradual blur operates on the exact crop.
+        let fittedCanvas = PictureCanvas(size: size)
+        fittedCanvas?.fill(with: source)
+        let base = fittedCanvas?.cgImage.flatMap { gradualBottomBlur($0, upTo: blurTop, maxRadius: 8.5 * scale) }
         let canvas = PictureCanvas(size: size)
         canvas?.clipped(to: canvas?.card(radius: corner)) {
-            $0.fill(with: source)
-            $0.darkenTowardsFoot(to: 0.35)
-            if let blur { $0.fill(with: blur) }
+            $0.fill(with: base ?? source)
+            $0.darkenFoot(upTo: blurTop, to: 0.44)
         }
         canvas?.outline(radius: corner, pointsToPixels: scale, opacity: EpisodeCardLayout.outline)
         return canvas?.image
+    }
+
+    /// Applies a smooth progressive blur that is strongest at the bottom edge and fades cleanly to
+    /// zero at `height` (CoreImage bottom-up coordinates), leaving the upper still untouched.
+    private static func gradualBottomBlur(
+        _ source: CGImage, upTo height: CGFloat, maxRadius: CGFloat
+    ) -> CGImage? {
+        guard height > 1, maxRadius > 0.5 else { return source }
+        let input = CIImage(cgImage: source)
+        let extent = input.extent
+        guard
+            let gradient = CIFilter(
+                name: "CISmoothLinearGradient",
+                parameters: [
+                    "inputPoint0": CIVector(x: 0, y: 0),
+                    "inputColor0": CIColor(red: 1, green: 1, blue: 1, alpha: 1),
+                    "inputPoint1": CIVector(x: 0, y: min(extent.height, height)),
+                    "inputColor1": CIColor(red: 0, green: 0, blue: 0, alpha: 1),
+                ]),
+            let mask = gradient.outputImage?.cropped(to: extent),
+            let blur = CIFilter(
+                name: "CIMaskedVariableBlur",
+                parameters: [
+                    kCIInputImageKey: input.clampedToExtent(),
+                    "inputMask": mask,
+                    kCIInputRadiusKey: maxRadius,
+                ]),
+            let output = blur.outputImage?.cropped(to: extent)
+        else { return source }
+        return ciContext.createCGImage(output, from: extent)
     }
 }
 
@@ -88,7 +118,8 @@ private struct PictureCanvas {
         bounds = CGRect(origin: .zero, size: size)
     }
 
-    var image: UIImage? { context.makeImage().map { UIImage(cgImage: $0) } }
+    var cgImage: CGImage? { context.makeImage() }
+    var image: UIImage? { cgImage.map { UIImage(cgImage: $0) } }
 
     func card(radius: CGFloat, inset: CGFloat = 0) -> CGPath {
         RoundedRectangle(cornerRadius: max(0, radius - inset), style: .continuous)
@@ -116,15 +147,21 @@ private struct PictureCanvas {
                 width: drawn.width, height: drawn.height))
     }
 
-    func darkenTowardsFoot(to opacity: CGFloat) {
-        let colors = [UIColor(white: 0, alpha: 0).cgColor, UIColor(white: 0, alpha: opacity).cgColor]
+    /// Soft bottom-only scrim fading to completely clear at `height` (bitmap origin is at the foot).
+    func darkenFoot(upTo height: CGFloat, to opacity: CGFloat) {
+        let top = min(bounds.height, max(1, height))
+        let colors = [
+            UIColor(white: 0, alpha: 0).cgColor,
+            UIColor(white: 0, alpha: opacity * 0.55).cgColor,
+            UIColor(white: 0, alpha: opacity).cgColor,
+        ]
         guard
             let gradient = CGGradient(
-                colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: colors as CFArray, locations: [0, 1])
+                colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: colors as CFArray,
+                locations: [0, 0.55, 1])
         else { return }
-        // A bitmap's origin is at its foot.
         context.drawLinearGradient(
-            gradient, start: CGPoint(x: 0, y: bounds.maxY), end: .zero, options: [])
+            gradient, start: CGPoint(x: 0, y: top), end: .zero, options: [])
     }
 
     /// Half a point wide, just inside the edge.

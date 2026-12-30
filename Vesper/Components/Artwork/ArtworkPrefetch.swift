@@ -7,6 +7,8 @@ private struct ArtworkPrefetchModifier: ViewModifier {
     /// Further away: only downloaded.
     let later: [URL]
     let size: ArtworkDecodeSize?
+    /// Per-URL size overrides when cards in one row have distinct finishes (such as episode captions).
+    let sizes: [URL: ArtworkDecodeSize]
     /// Made once the row appears. This modifier is built again each time the row scrolls on.
     @State private var loaders: Loaders?
 
@@ -14,12 +16,13 @@ private struct ArtworkPrefetchModifier: ViewModifier {
         let next: ArtworkPrefetchController
         let later: ArtworkPrefetchController
 
-        init(size: ArtworkDecodeSize?) {
+        init(size: ArtworkDecodeSize?, sizes: [URL: ArtworkDecodeSize]) {
             next = ArtworkPrefetchController(limit: 3) { url in
-                _ = try? await ArtworkPipeline.shared.image(for: url, size: size, priority: .prefetch)
+                _ = try? await ArtworkPipeline.shared.image(
+                    for: url, size: sizes[url] ?? size, priority: .prefetch)
             }
-            later = ArtworkPrefetchController(limit: 2) {
-                await ArtworkPipeline.shared.download($0, size: size)
+            later = ArtworkPrefetchController(limit: 2) { url in
+                await ArtworkPipeline.shared.download(url, size: sizes[url] ?? size)
             }
         }
 
@@ -35,6 +38,7 @@ private struct ArtworkPrefetchModifier: ViewModifier {
             .onChange(of: urls) { _, urls in loaders?.next.update(urls) }
             .onChange(of: later) { _, later in loaders?.later.update(later) }
             .onChange(of: size) { if loaders != nil { start() } }
+            .onChange(of: sizes) { if loaders != nil { start() } }
             .onDisappear {
                 loaders?.cancel()
                 loaders = nil
@@ -43,7 +47,7 @@ private struct ArtworkPrefetchModifier: ViewModifier {
 
     private func start() {
         loaders?.cancel()
-        let loaders = Loaders(size: size)
+        let loaders = Loaders(size: size, sizes: sizes)
         loaders.next.update(urls)
         loaders.later.update(later)
         self.loaders = loaders
@@ -73,7 +77,10 @@ extension View {
         modifier(TitlePagePreparation(items: items))
     }
 
-    func prefetchArtwork(_ urls: [URL], size: ArtworkDecodeSize? = nil, later: [URL] = []) -> some View {
-        modifier(ArtworkPrefetchModifier(urls: urls, later: later, size: size))
+    func prefetchArtwork(
+        _ urls: [URL], size: ArtworkDecodeSize? = nil, sizes: [URL: ArtworkDecodeSize] = [:],
+        later: [URL] = []
+    ) -> some View {
+        modifier(ArtworkPrefetchModifier(urls: urls, later: later, size: size, sizes: sizes))
     }
 }

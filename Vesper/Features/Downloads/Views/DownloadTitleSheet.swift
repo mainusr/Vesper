@@ -7,7 +7,6 @@ struct DownloadTitleSheet: View {
     @Environment(AppStore.self) private var store
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var dynamicType
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let media: MediaItem
     var completedOnly = false
     /// Opens the title's own page under this sheet, or one asked for from the player.

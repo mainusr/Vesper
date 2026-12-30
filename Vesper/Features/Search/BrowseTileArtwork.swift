@@ -27,8 +27,11 @@ enum BrowseTileArtwork {
         .cacheIntermediates: false, .workingColorSpace: NSNull(),
     ])
 
+    static func clearCache() { images.removeAll() }
+
     static func picture(_ url: URL, size: ArtworkDecodeSize?, tint: BrowseTint?) async -> UIImage? {
-        let key = "\(tint.map { String($0.hashValue) } ?? "")|\(url.absoluteString)"
+        let key =
+            "\(size?.cacheIdentifier ?? "")|\(tint.map { String($0.hashValue) } ?? "")|\(url.absoluteString)"
         if let image = images.image(for: key) { return image }
         guard let source = try? await ArtworkPipeline.shared.image(for: url, size: size) else { return nil }
         guard let tint else { return source }

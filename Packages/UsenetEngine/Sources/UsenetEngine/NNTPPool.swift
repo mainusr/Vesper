@@ -51,9 +51,7 @@ actor NNTPClient {
     nonisolated var socketOpen: Bool { wire.isOpen }
     func test() async throws { try await openOnce() }
     func article(_ id: String) async throws -> [Data] {
-        guard !id.isEmpty, id.utf8.count <= 1000,
-            id.utf8.allSatisfy({ $0 >= 0x21 && $0 <= 0x7e && $0 != 60 && $0 != 62 })
-        else { throw UsenetError.invalidNZB }
+        guard NNTP.isValidMessageID(id) else { throw UsenetError.invalidNZB }
         try await openOnce()
         try Task.checkCancellation()
         if let failure { throw failure }
@@ -334,7 +332,6 @@ public actor NNTPPool: ArticleSource {
     }
     /// The connection count allowed, after any reduction the provider forced.
     public var connectionLimit: Int { limit }
-    var openConnections: Int { clients.count }
     private func makeClient() throws -> NNTPClient {
         if let factory { return try factory() }
         #if canImport(Network)

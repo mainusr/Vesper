@@ -117,14 +117,13 @@ struct ContentDetailLayout<Actions: View, Content: View>: View {
             let shape = shape(viewport.size)
             let _ = firstDraw.decide(ready)
             page(shape)
-                .scrollIndicators(.hidden)
                 // The header can still change once (artwork found or confirmed missing); ease that change.
                 .animation(reduceMotion ? nil : .smooth(duration: 0.3), value: shape.isTall)
                 .opacity(revealed || firstDraw.instant ? 1 : 0)
                 .onPreferenceChange(HeaderArtworkSettledKey.self) { headerSettled = $0 }
         }
         .ignoresSafeArea(.container, edges: .top)
-        .background(Design.background).appScrollEdges()
+        .appBackground()
         .navigationBarTitleDisplayMode(.inline)
         .fontDesign(.default).toolbar(.visible, for: .navigationBar)
         .toolbarBackground(.hidden, for: .navigationBar)

@@ -1,5 +1,6 @@
 import UIKit
 import VesperCore
+import VesperWidgetShared
 import WidgetKit
 
 /// Writes Continue Watching, Up Next, Library and the first Home catalogs to the shared container and
@@ -181,25 +182,13 @@ final class WidgetPublisher {
 
     /// Returns how many were saved.
     private nonisolated static func download(_ jobs: [WidgetArtworkJob], into directory: URL) async -> Int {
-        await withTaskGroup(of: Bool.self) { group in
-            var next = 0
-            var saved = 0
-            // A few at a time, so a large first publish doesn't crowd out the app's own artwork.
-            while next < min(4, jobs.count) {
-                let job = jobs[next]
-                group.addTask { await fetch(job, into: directory) }
-                next += 1
-            }
-            for await succeeded in group {
-                if succeeded { saved += 1 }
-                if next < jobs.count, !Task.isCancelled {
-                    let job = jobs[next]
-                    group.addTask { await fetch(job, into: directory) }
-                    next += 1
-                }
-            }
-            return saved
+        var saved = 0
+        // A few at a time, so a large first publish doesn't crowd out the app's own artwork.
+        await ConcurrentWork.run(jobs, limit: 4, operation: { await fetch($0, into: directory) }) {
+            _, succeeded in
+            if succeeded { saved += 1 }
         }
+        return saved
     }
 
     private nonisolated static func fetch(_ job: WidgetArtworkJob, into directory: URL) async -> Bool {

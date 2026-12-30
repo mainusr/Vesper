@@ -1,9 +1,9 @@
-// swift-tools-version: 6.2
+// swift-tools-version: 6.4
 import PackageDescription
 
 let package = Package(
     name: "DownloadEngine",
-    platforms: [.iOS(.v26), .macOS(.v26)],
+    platforms: [.iOS("27.0"), .macOS(.v26)],
     products: [
         .library(name: "DownloadEngine", targets: ["DownloadEngine"]),
     ],

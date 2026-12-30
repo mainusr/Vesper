@@ -37,6 +37,7 @@ let package = Package(
             name: "Vesper",
             dependencies: [
                 .product(name: "VesperCore", package: "Core"),
+                .product(name: "VesperWidgetShared", package: "Core"),
                 .product(name: "UsenetEngine", package: "UsenetEngine"),
                 .product(name: "DownloadEngine", package: "DownloadEngine"),
                 .product(name: "PAR2Kit", package: "PAR2Kit"),
@@ -50,7 +51,11 @@ let package = Package(
             ],
             swiftSettings: appSettings, linkerSettings: strippedRelease),
         .target(
-            name: "VesperWidgets", path: "VesperWidgets",
+            name: "VesperWidgets",
+            dependencies: [
+                .product(name: "VesperWidgetShared", package: "Core"),
+            ],
+            path: "VesperWidgets",
             exclude: ["Info.plist", "VesperWidgets.entitlements"],
             swiftSettings: [strictConcurrency],
             // Extensions start in Foundation's _NSExtensionMain, which then runs the @main code in

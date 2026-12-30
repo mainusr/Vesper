@@ -52,4 +52,10 @@ public enum NNTP {
     public static func command(_ text: String) -> Data {
         Data((text + "\r\n").utf8)
     }
+
+    /// A syntactically safe message-ID: printable ASCII without angle brackets, non-empty, length-bounded.
+    public static func isValidMessageID(_ id: String) -> Bool {
+        !id.isEmpty && id.utf8.count <= 1000
+            && id.utf8.allSatisfy { $0 >= 0x21 && $0 <= 0x7E && $0 != 60 && $0 != 62 }
+    }
 }

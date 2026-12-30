@@ -14,12 +14,7 @@ struct DetailPlayButton: View {
     let busy: Bool
     let play: () -> Void
 
-    private var hasLocalMovie: Bool {
-        media.type == "movie"
-            && !store.downloads.candidates(
-                media: media, video: VideoSelection(id: media.playbackID, title: nil, embedded: nil)
-            ).isEmpty
-    }
+    private var hasLocalMovie: Bool { store.downloads.hasCompletedMovie(media) }
 
     /// "Resume" once the default video has saved progress, and the episode for a series. A show that
     /// starts from the beginning says so in words.
@@ -72,7 +67,7 @@ struct DetailPlayButton: View {
     }
 }
 
-/// Adds the title to the library or takes it out, beside Play on an iPhone.
+/// Adds the title to the library or takes it out, beside Play on an iPhone and in the hero or toolbar.
 struct DetailLibraryButton: View {
     @Environment(AppStore.self) private var store
     let media: MediaItem
@@ -85,7 +80,8 @@ struct DetailLibraryButton: View {
         } label: {
             LibraryToggleSymbol(saved: saved)
         }
-        .accessibilityLabel(saved ? "Remove from library" : "Add to library")
+        .accessibilityLabel(saved ? "Remove \(media.name) from library" : "Add \(media.name) to library")
+        .accessibilityValue(saved ? "Saved" : "Not saved")
     }
 }
 
@@ -111,7 +107,8 @@ struct DetailDownloadButton: View {
         } label: {
             ZStack {
                 if let active {
-                    DownloadRing(record: active).transition(.scale(scale: 0.6).combined(with: .opacity))
+                    DownloadRing(record: active, diameter: 20).transition(
+                        .scale(scale: 0.6).combined(with: .opacity))
                 } else {
                     Image(systemName: existing == nil ? "arrow.down" : "arrow.down.circle.fill")
                         .contentTransition(.symbolEffect(.replace))
@@ -119,7 +116,6 @@ struct DetailDownloadButton: View {
                 }
             }
             .animation(reduceMotion ? nil : .spring(duration: 0.35), value: active?.id)
-            .frame(width: 44, height: 44)
         }
         .disabled(existing == nil && (!store.downloads.networkAvailable || !ready || choice == nil))
         .accessibilityLabel(existing == nil ? "Download" : "Show Download")

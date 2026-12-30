@@ -84,10 +84,6 @@ public actor ArtworkDataClient {
         session.configuration.urlCache?.removeAllCachedResponses()
     }
 
-    func subscriberCount(for url: URL) async -> Int {
-        await requests.subscriberCount(for: url.absoluteString)
-    }
-
     public func promote(_ url: URL) async {
         await requests.promote(url.absoluteString)
         await limiter(for: url).promote(url.absoluteString)

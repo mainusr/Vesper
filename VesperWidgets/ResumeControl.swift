@@ -1,5 +1,6 @@
 import AppIntents
 import SwiftUI
+import VesperWidgetShared
 import WidgetKit
 
 /// A Control Center, Lock Screen and Action button control that resumes the latest title.

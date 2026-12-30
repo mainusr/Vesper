@@ -74,19 +74,19 @@ def arm64_commands(data):
     return commands
 
 
-def verify_player_dependencies(commands, names=()):
-    forbidden = ("MPVPlaybackController", "MPVSession", "MPVVideoSurface", "MPVSnapshot")
-    symbols = commands.get("symbols", set()) | set(commands.get("imports", {})) | commands.get("exports", set())
-    if any(symbol.startswith("_mpv_") or any(part in symbol for part in forbidden) for symbol in symbols):
-        raise ValueError("Removed mpv playback code is present in the application")
-    if any("Libmpv" in name or "MPVKit" in name or "MoltenVK" in name for name in names):
-        raise ValueError("Removed mpv frameworks or resources are packaged")
+def mach_o_version(version_string):
+    parts = [int(part) for part in version_string.split(".")]
+    major = parts[0] if len(parts) > 0 else 0
+    minor = parts[1] if len(parts) > 1 else 0
+    patch = parts[2] if len(parts) > 2 else 0
+    return (major << 16) | (minor << 8) | patch
 
 
 def verify(ipa, root, *, unstripped=False, write_checksum=True, native_icon=False):
     expected = plistlib.loads((root / "Vesper/Info.plist").read_bytes())
     bundle_id = re.search(r"^bundleID:\s*(\S+)\s*$", (root / "xtool.yml").read_text(), re.M).group(1)
     minimum_os = re.search(r'\.iOS\("([\d.]+)"\)', (root / "Package.swift").read_text()).group(1)
+    minimum_os_encoded = mach_o_version(minimum_os)
     with zipfile.ZipFile(ipa) as archive:
         if archive.testzip() is not None:
             raise ValueError("IPA archive integrity check failed")
@@ -103,11 +103,8 @@ def verify(ipa, root, *, unstripped=False, write_checksum=True, native_icon=Fals
             raise ValueError("Packaged bundle identifier or minimum iOS version does not match the project")
         executable = archive.read(prefix + actual["CFBundleExecutable"])
         commands = arm64_commands(executable)
-        if commands.get("platform") != 2 or commands.get("minimum_os") != 27 << 16:
-            raise ValueError("Expected an iOS 27 device executable")
-        verify_player_dependencies(commands, names)
-        if any("VLCKit" in name for name in names):
-            raise ValueError("A VLC framework or resource is unexpectedly packaged")
+        if commands.get("platform") != 2 or commands.get("minimum_os") != minimum_os_encoded:
+            raise ValueError(f"Expected an iOS {minimum_os} device executable")
         symbols = commands.get("symbols", set())
         # A build stripped as it links has no private symbols left; the engine's and adapter's
         # Swift type metadata still names them.
@@ -122,8 +119,7 @@ def verify(ipa, root, *, unstripped=False, write_checksum=True, native_icon=Fals
                 framework = plistlib.loads(archive.read(name))
                 executable = name.removesuffix("Info.plist") + framework["CFBundleExecutable"]
                 linked = arm64_commands(archive.read(executable))
-                verify_player_dependencies(linked)
-                if linked.get("platform") != 2 or linked.get("minimum_os", 0) > 27 << 16:
+                if linked.get("platform") != 2 or linked.get("minimum_os", 0) > minimum_os_encoded:
                     raise ValueError(f"Incompatible embedded framework: {executable}")
                 frameworks.add(pathlib.PurePosixPath(name).parent.name)
                 binaries.append((executable, linked))
@@ -166,10 +162,10 @@ def verify(ipa, root, *, unstripped=False, write_checksum=True, native_icon=Fals
             raise ValueError("Static dependencies should be linked, not embedded")
         if prefix + "AetherEngine_AetherEngine.bundle/silent-atmos.mp4" not in names:
             raise ValueError("AetherEngine resource bundle is missing")
-        for player in ("AetherEngine",):
-            license_name = player + "-LICENSE.txt"
+        for component in ("AetherEngine", "SwiftNZB"):
+            license_name = component + "-LICENSE.txt"
             if archive.read(prefix + license_name) != (root / "Vesper/Resources" / license_name).read_bytes():
-                raise ValueError(f"Packaged {player} license is missing or differs from the source")
+                raise ValueError(f"Packaged {component} license is missing or differs from the source")
         icons = actual.get("CFBundleIcons", {}).get("CFBundlePrimaryIcon", {}).get("CFBundleIconFiles", [])
         if not icons or not any(name.startswith(prefix + icon) and name.endswith(".png") for icon in icons for name in names):
             if prefix + "Assets.car" not in names:

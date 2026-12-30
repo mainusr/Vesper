@@ -41,13 +41,7 @@ public actor DownloadStorage {
         return DownloadReceipt(location: url, status: 200, mime: nil, total: size(url))
     }
 
-    private func protect(_ url: URL) throws {
-        #if os(iOS)
-        try fm.setAttributes(
-            [.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication], ofItemAtPath: url.path)
-        #endif
-        try PersistenceIO.excludeFromBackup(url)
-    }
+    private func protect(_ url: URL) throws { try PersistenceIO.protect(url) }
 
     public func diskState() -> DownloadDiskState {
         var state = DownloadDiskState()
@@ -76,20 +70,7 @@ public actor DownloadStorage {
         return state
     }
 
-    public func availableBytes() -> Int64 {
-        #if os(iOS) || os(macOS)
-        if let values = try? root.resourceValues(forKeys: [
-            .volumeAvailableCapacityForImportantUsageKey, .volumeAvailableCapacityKey,
-        ]) {
-            if let capacity = values.volumeAvailableCapacityForImportantUsage, capacity >= 0 {
-                return capacity
-            }
-            if let capacity = values.volumeAvailableCapacity, capacity >= 0 { return Int64(capacity) }
-        }
-        #endif
-        return ((try? fm.attributesOfFileSystem(forPath: root.path)[.systemFreeSize]) as? NSNumber)?
-            .int64Value ?? 0
-    }
+    public func availableBytes() -> Int64 { PersistenceIO.availableBytes(at: root) ?? 0 }
 
     public func file(_ record: DownloadRecord) -> URL? {
         guard let name = record.fileName, DownloadPolicy.safeName(name) else { return nil }
@@ -248,13 +229,7 @@ public actor DownloadStorage {
         (try? fm.contentsOfDirectory(at: folder(name), includingPropertiesForKeys: nil)) ?? []
     }
 
-    private func size(_ url: URL) -> Int64 {
-        ((try? fm.attributesOfItem(atPath: url.path)[.size]) as? NSNumber)?.int64Value ?? 0
-    }
+    private func size(_ url: URL) -> Int64 { PersistenceIO.fileSize(url) }
 
-    private func prefix(_ url: URL) throws -> Data {
-        let handle = try FileHandle(forReadingFrom: url)
-        defer { try? handle.close() }
-        return try handle.read(upToCount: 4096) ?? Data()
-    }
+    private func prefix(_ url: URL) throws -> Data { try PersistenceIO.filePrefix(url) }
 }

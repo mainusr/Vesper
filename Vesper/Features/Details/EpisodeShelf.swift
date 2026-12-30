@@ -21,6 +21,17 @@ struct EpisodeShelf: View {
         }
     }
 
+    private var artworkSizes: [URL: ArtworkDecodeSize] {
+        var sizes: [URL: ArtworkDecodeSize] = [:]
+        for episode in episodes {
+            guard let url = DownloadFiles.artworkURL(episode.thumbnail ?? media.background ?? media.poster),
+                let size = card.picture(for: episode.overview)
+            else { continue }
+            sizes[url] = size
+        }
+        return sizes
+    }
+
     var body: some View {
         let artwork = artworkItems
         ScrollView(.horizontal) {
@@ -43,9 +54,9 @@ struct EpisodeShelf: View {
         .snapsToCards(margin: Design.pageMargin, stride: card.layout.width + EpisodeCardLayout.spacing)
         .opensOnCard(episodes.first { $0.id == initialEpisodeID }?.id, glides: true)
         .defaultScrollAnchor(.leading, for: .initialOffset)
-        .scrollIndicators(.hidden).appScrollEdges()
+        .appScrollEdges()
         .onScrollVisibilityChange(threshold: 0.01) { prefetch.isVisible = $0 }
-        .modifier(CardShelfPrefetch(prefetch: prefetch, artwork: artwork, size: card.picture))
+        .modifier(CardShelfPrefetch(prefetch: prefetch, artwork: artwork, size: card.picture, sizes: artworkSizes))
         .onDisappear { prefetch.reset() }
     }
 }

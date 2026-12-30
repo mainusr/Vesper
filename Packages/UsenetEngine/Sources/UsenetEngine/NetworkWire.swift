@@ -1,7 +1,6 @@
 import Foundation
 
 #if canImport(Network)
-import Foundation
 import Network
 
 /// Every pending continuation has one owner and is resumed on close, even for a silent peer.

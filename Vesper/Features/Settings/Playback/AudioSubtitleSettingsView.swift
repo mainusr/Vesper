@@ -1,10 +1,12 @@
+import AetherEngine
 import SwiftUI
 
-/// The languages to watch in, and where subtitles missing from a video are looked for.
+/// The languages to watch in, subtitle appearance, and where subtitles missing from a video are looked for.
 struct AudioSubtitleSettingsView: View {
     @Environment(AppStore.self) private var store
     @AppStorage(PlaybackLanguagePreferences.audioKey) private var audio = ""
     @AppStorage(PlaybackLanguagePreferences.subtitlesKey) private var subtitles = ""
+    @State private var captions = CaptionStyleObserver()
 
     var body: some View {
         Form {
@@ -15,6 +17,30 @@ struct AudioSubtitleSettingsView: View {
                 Text("Preferred Languages")
             } footer: {
                 Text("Used whenever a video includes them.")
+            }
+            if !captions.profiles.isEmpty {
+                Section {
+                    subtitlePreview
+                    Picker(
+                        "Style",
+                        selection: Binding(
+                            get: { captions.activeProfileID },
+                            set: {
+                                Haptics.play(.selection)
+                                captions.selectProfile($0)
+                            })
+                    ) {
+                        ForEach(captions.profiles) { profile in
+                            Text(profile.name).tag(profile.id)
+                        }
+                    }
+                } header: {
+                    Text("Subtitle Style")
+                } footer: {
+                    Text(
+                        "Synced with iOS and Picture in Picture. Create custom styles in Settings › Accessibility › Subtitles & Captioning."
+                    )
+                }
             }
             Section {
                 NavigationLink {
@@ -30,6 +56,25 @@ struct AudioSubtitleSettingsView: View {
                 Text("Finds subtitles when a video has none.")
             }
         }
+        .onAppear { captions.refresh() }
         .appScrollEdges().navigationTitle("Audio & Subtitles").navigationBarTitleDisplayMode(.inline)
+    }
+
+    private var subtitlePreview: some View {
+        let sample = captions.style.attributedText(
+            for: [SubtitleCue(id: 0, startTime: 0, endTime: 1, body: .text("Subtitles look like this."))],
+            baseFontSize: 18)
+        return ZStack {
+            LinearGradient(
+                colors: [Color(white: 0.14), Color(white: 0.08)],
+                startPoint: .topLeading, endPoint: .bottomTrailing)
+            StyledCaptionBlock(text: sample, style: captions.style)
+                .padding(.horizontal, 12).padding(.vertical, 16)
+        }
+        .frame(maxWidth: .infinity, minHeight: 84)
+        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .listRowInsets(EdgeInsets(top: 10, leading: 16, bottom: 10, trailing: 16))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Subtitle style preview")
     }
 }

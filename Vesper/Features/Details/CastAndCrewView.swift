@@ -76,7 +76,7 @@ struct CastAndCrewView: View {
             }
         }
         .snapsToCards(margin: Design.pageMargin, stride: width + Design.posterSpacing)
-        .scrollIndicators(.hidden).appScrollEdges()
+        .appScrollEdges()
         .onScrollVisibilityChange(threshold: 0.01) { prefetch.isVisible = $0 }
         .modifier(
             CardShelfPrefetch(
@@ -146,7 +146,6 @@ struct PersonPortraitLabel: View {
     let width: CGFloat
     var wraps = false
     @Environment(\.displayScale) private var displayScale
-    @Environment(\.dynamicTypeSize) private var textSize
 
     var body: some View {
         VStack(spacing: 3) {
@@ -168,7 +167,7 @@ struct PersonPortraitLabel: View {
         }
         .lineLimit(wraps ? 2 : 1).minimumScaleFactor(wraps ? 1 : 0.85).multilineTextAlignment(.center)
         // As in the TV app, names under pictures only grow at the accessibility text sizes.
-        .dynamicTypeSize(textSize.isAccessibilitySize ? textSize : min(textSize, .large))
+        .accessibilityOnlyDynamicType()
         .frame(width: width).contentShape(Rectangle())
     }
 }

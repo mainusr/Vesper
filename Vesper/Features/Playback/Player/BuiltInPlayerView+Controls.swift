@@ -3,6 +3,12 @@ import VesperCore
 
 /// The controls that come and go over the video.
 extension BuiltInPlayerView {
+    /// On compact landscape screens, lifts the center buttons slightly so two-line subtitles sit
+    /// comfortably between the timeline bar and the Play/Pause button.
+    static func transportCenter(for size: CGSize, videoCenter: CGPoint) -> CGPoint {
+        CGPoint(x: videoCenter.x, y: size.height < 460 ? videoCenter.y - 16 : videoCenter.y)
+    }
+
     func controls(size: CGSize, videoCenter: CGPoint) -> some View {
         let margins = margins(size)
         return ZStack(alignment: .topLeading) {
@@ -20,7 +26,8 @@ extension BuiltInPlayerView {
                     spacing: min(68, max(16, (size.width - margins.side * 2 - 220) / 2)),
                     pressed: revealControls
                 )
-                .position(videoCenter).transition(.opacity)
+                .position(Self.transportCenter(for: size, videoCenter: videoCenter))
+                .transition(.opacity)
             }
         }
         .frame(width: size.width, height: size.height)

@@ -35,13 +35,6 @@ public actor TMDBClient {
 
     // MARK: - Request construction and transport
 
-    func requestSubscriberCount(path: [String], query: [URLQueryItem] = [], credential: String) async throws
-        -> Int
-    {
-        let request = try Self.request(path: path, query: query, credential: credential)
-        return await requests.subscriberCount(for: credential + ":" + (try Self.urlKey(request)))
-    }
-
     public nonisolated static func normalizedCredential(_ input: String) throws -> String {
         try TMDBAuthentication(input).value
     }

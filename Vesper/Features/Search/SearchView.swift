@@ -102,7 +102,7 @@ struct SearchView: View {
             case .results: results.transition(.opacity)
             }
         }
-        .padding(20).frame(maxWidth: .infinity)
+        .padding(Design.pageMargin).frame(maxWidth: .infinity)
         .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: showing)
     }
 

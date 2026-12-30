@@ -1,8 +1,8 @@
-// swift-tools-version: 6.2
+// swift-tools-version: 6.4
 import PackageDescription
 
 let package = Package(
-    name: "UsenetEngine", platforms: [.iOS(.v26), .macOS(.v14)],
+    name: "UsenetEngine", platforms: [.iOS("27.0"), .macOS(.v26)],
     products: [
         .library(name: "UsenetEngine", targets: ["UsenetEngine"]),
         .library(name: "UsenetWire", targets: ["UsenetWire"]),

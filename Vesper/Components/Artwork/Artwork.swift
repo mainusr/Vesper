@@ -182,7 +182,6 @@ struct ImmersiveArtwork: View {
         let url = DownloadFiles.artworkURL(source.poster ?? source.backdrop)
         // Decode at screen size: an original poster is several times larger than the screen.
         let decodeSize = ArtworkDecodeSize(width: size.width, height: size.height, scale: displayScale)
-        HeaderArtworkDecode.last = .portrait(decodeSize)
         return CachedArtworkImage(
             url: url, decodeSize: decodeSize, fadesIn: true, retainsPreviousImage: true
         ) { phase in
@@ -205,7 +204,9 @@ struct ImmersiveArtwork: View {
                 }
                 .preference(
                     key: HeaderArtworkSettledKey.self, value: phase.image != nil || phase.error != nil)
-        }.background(Design.background)
+        }
+        .background(Design.background)
+        .onChange(of: decodeSize, initial: true) { _, next in HeaderArtworkDecode.last = .portrait(next) }
     }
 
     @ViewBuilder private func portraitContent(
@@ -253,12 +254,12 @@ struct ImmersiveArtwork: View {
 
     @ViewBuilder private func landscapeArtwork(size: CGSize) -> some View {
         let url = DownloadFiles.artworkURL(source.backdrop ?? source.poster)
-        let _ = HeaderArtworkDecode.last = .landscape
         CachedArtworkImage(url: url, fadesIn: true, retainsPreviousImage: true) { phase in
             Group { landscapeContent(phase: phase, url: url, size: size) }
                 .preference(
                     key: HeaderArtworkSettledKey.self, value: phase.image != nil || phase.error != nil)
         }
+        .onAppear { HeaderArtworkDecode.last = .landscape }
     }
 
     @ViewBuilder private func landscapeContent(phase: AsyncImagePhase, url: URL?, size: CGSize) -> some View {
@@ -274,8 +275,8 @@ struct ImmersiveArtwork: View {
                         .overlay(.black.opacity(0.55)).clipped()
                     image.resizable().scaledToFit()
                         .frame(width: min(size.width * 0.34, 250), height: size.height * 0.88)
-                        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                        .padding(.trailing, max(20, size.width * 0.06))
+                        .clipShape(RoundedRectangle(cornerRadius: Design.posterCornerRadius, style: .continuous))
+                        .padding(.trailing, max(Design.pageMargin, size.width * 0.06))
                 }.frame(width: size.width, height: size.height).clipped()
             }
         } else {
@@ -285,8 +286,6 @@ struct ImmersiveArtwork: View {
     }
 }
 
-/// True once a title page's header artwork is drawn, or has failed to load, so the page can
-/// appear with its picture already in place.
 /// How title page headers were last decoded, so a page readied in the background can decode its
 /// header the same way before it opens. Kept across launches, so the first page after one is ready too.
 @MainActor enum HeaderArtworkDecode: Equatable {

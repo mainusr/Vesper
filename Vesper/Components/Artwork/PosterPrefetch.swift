@@ -139,18 +139,20 @@ struct CardShelfPrefetch: ViewModifier {
     let artwork: [MediaItem]
     /// How the cards draw their pictures.
     var size: ArtworkDecodeSize? = nil
+    /// Per-URL size overrides when cards in one row have distinct finishes.
+    var sizes: [URL: ArtworkDecodeSize] = [:]
     /// The same cards' titles, when their pages should be readied too.
     var titles: [MediaItem] = []
 
     func body(content: Content) -> some View {
-        content.prefetchArtwork(prefetch.isVisible ? prefetch.urls(artwork) : [], size: size)
+        content.prefetchArtwork(prefetch.isVisible ? prefetch.urls(artwork) : [], size: size, sizes: sizes)
             .preparesTitlePages(prefetch.isVisible ? prefetch.visible(titles, shownAs: artwork) : [])
     }
 }
 
 struct PosterShelf: View {
     let items: [MediaItem]
-    var horizontalPadding: CGFloat = 20
+    var horizontalPadding: CGFloat = Design.pageMargin
     @State private var prefetch = ArtworkPrefetchState()
     @State private var place = ShelfPlace()
     @Environment(\.displayScale) private var displayScale
@@ -176,7 +178,7 @@ struct PosterShelf: View {
             height: posterWidth * 1.5
         )
         .scrollPosition(id: place.binding, anchor: .leading)
-        .scrollIndicators(.hidden).appScrollEdges()
+        .appScrollEdges()
         .onScrollVisibilityChange(threshold: 0.01) { prefetch.isVisible = $0 }
         .modifier(
             PosterShelfPrefetch(prefetch: prefetch, items: items, width: posterWidth, scale: displayScale)
@@ -201,12 +203,12 @@ private struct PosterShelfPrefetch: ViewModifier {
 
     func body(content: Content) -> some View {
         let size = PosterFinish.size(width: width, scale: scale)
-        RowPictures.shown = (width, scale)
         return content.prefetchArtwork(
             prefetch.isVisible ? prefetch.urls(items) : [], size: size,
             later: prefetch.isVisible ? prefetch.later(items) : []
         )
         .preparesTitlePages(prefetch.isVisible ? prefetch.visibleItems(items) : [])
+        .onChange(of: size, initial: true) { _, _ in RowPictures.shown = (width, scale) }
     }
 }
 
@@ -228,6 +230,14 @@ private struct PosterShelfPrefetch: ViewModifier {
             EpisodeCardLayout.fitting(
                 posterWidth: $0.posterWidth, textSize: UIApplication.shared.preferredContentSizeCategory
             ).picture(scale: $0.scale)
+        }
+    }
+
+    static func episode(overview: String?) -> ArtworkDecodeSize? {
+        shown.flatMap {
+            EpisodeCardLayout.fitting(
+                posterWidth: $0.posterWidth, textSize: UIApplication.shared.preferredContentSizeCategory
+            ).picture(scale: $0.scale, overview: overview)
         }
     }
 

@@ -4,12 +4,14 @@ import VesperCore
 /// The video and everything over it.
 extension BuiltInPlayerView {
     /// Back to front.
-    func layers(size: CGSize, videoCenter: CGPoint, bottomInset: CGFloat) -> some View {
+    func layers(size: CGSize, videoCenter: CGPoint, bottomInset: CGFloat, horizontalInset: CGFloat) -> some View {
         let margins = margins(size)
         return ZStack {
             Color.black.ignoresSafeArea()
             hiddenHelpers
-            video(size: size, margins: margins, bottomInset: bottomInset)
+            video(
+                size: size, videoCenter: videoCenter, margins: margins,
+                bottomInset: bottomInset, horizontalInset: horizontalInset)
             // The first picture fades in from black.
             ZStack {
                 if !controller.hasPicture { Color.black.transition(.opacity) }
@@ -59,16 +61,35 @@ extension BuiltInPlayerView {
             .allowsHitTesting(false).accessibilityHidden(true)
     }
 
-    /// Subtitles never move for the controls. A tall window always keeps them just clear of the timeline
-    /// and title. A phone on its side has no room for that, so there they sit at the bottom and fade
-    /// while the controls cover them.
-    private func video(size: CGSize, margins: PlayerMargins, bottomInset: CGFloat) -> some View {
-        let covered = bottomInset + margins.aboveControls
+    /// Subtitles sit cleanly at the bottom while watching, then glide up right above the timeline bar
+    /// when controls show, staying spaced from both the timeline and the Play/Pause button.
+    private func video(
+        size: CGSize, videoCenter: CGPoint, margins: PlayerMargins,
+        bottomInset: CGFloat, horizontalInset: CGFloat
+    ) -> some View {
+        let showControls = controlsVisible && controller.error == nil
+        let sectionOpen = showControls && section != nil
+        let restingBottom = max(bottomInset, 16) + 12
+        let timelineClearance = bottomInset + margins.aboveTimeline
+        let subtitleBottom = showControls && !sectionOpen ? timelineClearance : restingBottom
+        let subtitleSideInset =
+            showControls && !sectionOpen
+            ? max(42, horizontalInset + margins.side + 58)
+            : max(42, horizontalInset + 16)
+        // Distance from the full-screen bottom to the bottom edge of the 92pt Play/Pause button.
+        let transportBottom =
+            size.height + bottomInset - Self.transportCenter(for: size, videoCenter: videoCenter).y - 46
+        let subtitleMaxHeight: CGFloat? =
+            showControls && !sectionOpen
+            ? max(28, transportBottom - timelineClearance - 8) : nil
         return AetherVideoSurface(
             controller: controller,
-            controlsHeight: controlsVisible && controller.error == nil
-                ? covered + (section == nil ? 0 : margins.section) : 0,
-            subtitleBottom: size.height > 500 ? covered : 28
+            subtitleBottom: subtitleBottom,
+            subtitleHorizontalInset: subtitleSideInset,
+            subtitleMaxHeight: subtitleMaxHeight,
+            hidesSubtitles: sectionOpen,
+            bitmapBottomLimit: showControls && !sectionOpen ? timelineClearance : 0,
+            bitmapTopLimit: showControls && !sectionOpen ? transportBottom - 8 : nil
         )
         .ignoresSafeArea().allowsHitTesting(false).accessibilityHidden(true)
     }

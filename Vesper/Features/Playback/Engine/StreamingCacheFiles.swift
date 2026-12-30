@@ -14,11 +14,7 @@ enum StreamingCacheFiles {
     private static let marker = "session.lock"
 
     /// Nil when it can't be read.
-    static func freeSpace() -> Int64? {
-        let home = URL(filePath: NSHomeDirectory())
-        return try? home.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey])
-            .volumeAvailableCapacityForImportantUsage
-    }
+    static func freeSpace() -> Int64? { PersistenceIO.availableBytes() }
 
     /// Deletes every video's files but those of one still open, such as in Picture in Picture.
     static func clearLeftovers() async {

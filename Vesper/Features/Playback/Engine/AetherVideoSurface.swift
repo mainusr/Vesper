@@ -6,10 +6,18 @@ struct AetherVideoSurface: View {
     let controller: AetherPlaybackController
     /// The view on an external screen, which the external display binds itself. Nil on this device.
     var externalSurface: AetherPlayerView?
-    /// How much of the bottom the player's controls cover. Subtitles in there fade meanwhile.
-    var controlsHeight: CGFloat = 0
-    /// Where written subtitles always sit, above the bottom.
+    /// Where written subtitles sit above the bottom edge.
     var subtitleBottom: CGFloat = 28
+    /// Side padding keeping subtitles clear of the screen edges and player controls.
+    var subtitleHorizontalInset: CGFloat = 42
+    /// Maximum vertical height when controls are visible, keeping subtitles clear of Play/Pause.
+    var subtitleMaxHeight: CGFloat? = nil
+    /// Fades subtitles while a full bottom drawer (Info, Episodes, Cast, Related) covers the frame.
+    var hidesSubtitles = false
+    /// Distance from the bottom edge that bottom-anchored bitmap cues shift above while controls show.
+    var bitmapBottomLimit: CGFloat = 0
+    /// Distance from the bottom edge where the Play/Pause button begins, bounding upward bitmap shifts.
+    var bitmapTopLimit: CGFloat? = nil
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// Subtitles go wherever the picture is.
@@ -27,39 +35,66 @@ struct AetherVideoSurface: View {
             if !controller.pictureInPictureState.isPresented, showsSubtitles {
                 GeometryReader { geometry in
                     let cues = controller.activeSubtitleCues
-                    let text = cues.compactMap(\.text).joined(separator: "\n")
+                    let style = controller.captionStyle
+                    // A TV is seen from across the room, so its text grows with the screen.
+                    let baseSize: CGFloat =
+                        externalSurface == nil ? 22 : max(22, geometry.size.height * 0.045)
+                    let styledText = style.attributedText(for: cues, baseFontSize: baseSize)
                     ForEach(cues) { cue in
                         if case .image(let subtitle) = cue.body {
-                            let rect = subtitleRect(subtitle, size: geometry.size)
+                            let rect = adjustedBitmapRect(
+                                subtitleRect(subtitle, size: geometry.size), in: geometry.size)
                             Image(decorative: subtitle.cgImage, scale: 1).resizable()
                                 .frame(width: rect.width, height: rect.height)
                                 .position(x: rect.midX, y: rect.midY)
-                                // Signs higher up stay.
-                                .opacity(
-                                    controlsHeight > 0 && rect.maxY > geometry.size.height - controlsHeight
-                                        ? 0 : 1)
+                                .opacity(hidesSubtitles ? 0 : 1)
                         }
                     }
-                    if !text.isEmpty {
+                    if !styledText.characters.isEmpty {
                         VStack {
-                            Spacer()
-                            // A TV is seen from across the room, so its text grows with the screen.
-                            let size: CGFloat =
-                                externalSurface == nil ? 22 : max(22, geometry.size.height * 0.045)
-                            Text(text).font(.system(size: size, weight: .medium)).multilineTextAlignment(
-                                .center
-                            )
-                            .foregroundStyle(.white).padding(.horizontal, 8).padding(.vertical, 4)
-                            .background(.black.opacity(0.5), in: RoundedRectangle(cornerRadius: 6))
-                            .padding(.horizontal, 42)
-                            .padding(.bottom, subtitleBottom)
-                            .opacity(controlsHeight > subtitleBottom ? 0 : 1)
-                        }.frame(maxWidth: .infinity, maxHeight: .infinity)
+                            Spacer(minLength: 0)
+                            StyledCaptionBlock(text: styledText, style: style)
+                                .minimumScaleFactor(0.75)
+                                .frame(maxHeight: subtitleMaxHeight, alignment: .bottom)
+                                .padding(.horizontal, subtitleHorizontalInset)
+                                .padding(.bottom, subtitleBottom)
+                                .opacity(hidesSubtitles ? 0 : 1)
+                        }
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
                     }
-                }.allowsHitTesting(false)
-                    .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: controlsHeight)
+                }
+                .allowsHitTesting(false)
+                .animation(reduceMotion ? nil : .smooth(duration: 0.22), value: subtitleBottom)
+                .animation(reduceMotion ? nil : .smooth(duration: 0.22), value: subtitleHorizontalInset)
+                .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: hidesSubtitles)
             }
         }
+    }
+
+    /// Shifts bottom-region bitmap cues (PGS/VobSub) cleanly above the timeline bar while controls show,
+    /// leaving top-anchored signs untouched.
+    private func adjustedBitmapRect(_ rect: CGRect, in size: CGSize) -> CGRect {
+        guard bitmapBottomLimit > 0 else { return rect }
+        let maxAllowedY = size.height - bitmapBottomLimit
+        guard rect.maxY > maxAllowedY else { return rect }
+        var shifted = rect
+        var targetMaxY = maxAllowedY
+        if let bitmapTopLimit {
+            let playButtonBottomY = size.height - bitmapTopLimit
+            let available = maxAllowedY - playButtonBottomY
+            if available > 12, shifted.height > available {
+                let scale = available / shifted.height
+                let newWidth = shifted.width * scale
+                let newHeight = shifted.height * scale
+                shifted = CGRect(
+                    x: shifted.midX - newWidth / 2, y: targetMaxY - newHeight,
+                    width: newWidth, height: newHeight)
+                return shifted
+            }
+            targetMaxY = max(maxAllowedY, playButtonBottomY + shifted.height)
+        }
+        shifted.origin.y = max(12, targetMaxY - shifted.height)
+        return shifted
     }
 
     private func subtitleRect(_ subtitle: SubtitleImage, size: CGSize) -> CGRect {

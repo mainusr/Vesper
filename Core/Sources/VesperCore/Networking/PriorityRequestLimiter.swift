@@ -27,8 +27,6 @@ public actor PriorityRequestLimiter {
     private var active: [UUID: (String, ArtworkPriority)] = [:]
     private var waiters: [Waiter] = []
 
-    var queuedCount: Int { waiters.count }
-
     public init(limit: Int, prefetchLimit: Int) {
         self.limit = max(1, limit)
         self.prefetchLimit = max(0, min(prefetchLimit, limit))

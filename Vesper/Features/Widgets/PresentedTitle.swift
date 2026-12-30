@@ -1,5 +1,6 @@
 import Foundation
 import VesperCore
+import VesperWidgetShared
 
 /// A title page shown over the tabs, from Spotlight or a widget link.
 struct PresentedTitle: Identifiable {

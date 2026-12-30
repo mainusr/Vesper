@@ -56,6 +56,7 @@ final class TraktStore {
         suspend()
         syncTask?.task.cancel()
         scrobbleDelivery.cancel()
+        scrobbleError = nil
     }
 
     var connectionRevision: UUID { generation }
@@ -459,7 +460,7 @@ final class TraktStore {
         let revision = generation
         let change = TraktHistoryChange(
             id: event.sessionID, media: media, videoID: videoID, action: .stopped, progress: event.progress)
-        let completed = event.action == .stop && event.progress > 80
+        let completed = event.action == .stop && event.progress >= 80
         if completed {
             do {
                 var proposed = state

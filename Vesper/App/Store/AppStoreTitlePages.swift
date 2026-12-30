@@ -105,10 +105,19 @@ extension AppStore {
         let start =
             model.initialEpisode.flatMap { episode in episodes.firstIndex { $0.id == episode.id } } ?? 0
         let media = model.media
-        let stills = episodes.dropFirst(start).prefix(3).compactMap {
-            DownloadFiles.artworkURL($0.thumbnail ?? media.background ?? media.poster)
+        let stills = episodes.dropFirst(start).prefix(3).compactMap { episode -> (URL, ArtworkDecodeSize)? in
+            guard let url = DownloadFiles.artworkURL(episode.thumbnail ?? media.background ?? media.poster),
+                let size = RowPictures.episode(overview: episode.overview)
+            else { return nil }
+            return (url, size)
         }
-        if let size = RowPictures.episode { await prepare(stills, size: size) }
+        await withTaskGroup(of: Void.self) { group in
+            for (url, size) in stills {
+                group.addTask {
+                    _ = try? await ArtworkPipeline.shared.image(for: url, size: size, priority: .prefetch)
+                }
+            }
+        }
         if let details = model.enrichment { await prepareLowerRows(details) }
     }
 

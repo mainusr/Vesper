@@ -27,15 +27,17 @@ struct HomePlaybackCard: View {
     /// printed title, already loaded, keeping the old one until then.
     private var artwork: String? { presentation?.textlessBackdropURL ?? item.background ?? item.poster }
 
+    static let cornerRadius: CGFloat = 16
+
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: Self.cornerRadius, style: .continuous)
         Color.clear.aspectRatio(1.42, contentMode: .fit)
             .overlay { picture }
             .overlay { captionWash }
             .overlay(alignment: .bottomLeading) { caption }
             .overlay(alignment: .topLeading) { if isNewEpisode { newEpisodeLabel } }
             .clipShape(shape)
-            .overlay { shape.strokeBorder(.white.opacity(0.16), lineWidth: 0.5) }
+            .overlay { shape.strokeBorder(.white.opacity(Design.cardBorderOpacity), lineWidth: 0.5) }
             .contentShape(shape)
             .containerRelativeFrame(.horizontal) { width, _ in
                 // About three across an upright iPad.
@@ -118,7 +120,8 @@ struct PlaybackCardOptions<Options: View>: View {
             options
         } label: {
             Image(systemName: "ellipsis").font(.system(size: 19, weight: .bold))
-                .foregroundStyle(.white.opacity(0.8)).frame(width: 44, height: 44)
+                .foregroundStyle(.white.opacity(0.8))
+                .frame(width: Design.minimumHitTarget, height: Design.minimumHitTarget)
                 .contentShape(Rectangle())
         }.buttonStyle(.plain).padding(.trailing, 6).padding(.bottom, 1)
             .accessibilityLabel("Options for \(name)")

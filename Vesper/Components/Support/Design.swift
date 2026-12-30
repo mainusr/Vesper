@@ -13,6 +13,8 @@ enum Design {
     static let pageMargin: CGFloat = 20
     static let posterSpacing: CGFloat = 12
     static let posterCornerRadius: CGFloat = 12
+    static let thumbnailCornerRadius: CGFloat = 8
+    static let cardBorderOpacity: CGFloat = 0.16
     static let minimumHitTarget: CGFloat = 44
     /// From the full screen height, so the tab bar minimizing or expanding never resizes the hero.
     static func heroHeight(forScreen height: CGFloat) -> CGFloat { min(840, max(560, height * 0.72)) }
@@ -52,20 +54,24 @@ extension View {
     }
 
     func appBackground() -> some View { background(Design.background).appScrollEdges() }
+
+    /// Keeps text at a steady size across ordinary Dynamic Type settings, growing at accessibility sizes.
+    func accessibilityOnlyDynamicType() -> some View { modifier(AccessibilityOnlyDynamicType()) }
+}
+
+private struct AccessibilityOnlyDynamicType: ViewModifier {
+    @Environment(\.dynamicTypeSize) private var size
+
+    func body(content: Content) -> some View {
+        content.dynamicTypeSize(size.isAccessibilitySize ? size : min(size, .large))
+    }
 }
 
 extension View {
     /// The heading over a row or section, as large as the TV app's: the same at every ordinary text size,
     /// and larger with the accessibility ones.
-    func sectionHeading() -> some View { modifier(SectionHeading()) }
-}
-
-private struct SectionHeading: ViewModifier {
-    @Environment(\.dynamicTypeSize) private var size
-
-    func body(content: Content) -> some View {
-        content.font(.title3.weight(.semibold))
-            .dynamicTypeSize(size.isAccessibilitySize ? size : min(size, .large))
+    func sectionHeading() -> some View {
+        font(.title3.weight(.semibold)).accessibilityOnlyDynamicType()
     }
 }
 

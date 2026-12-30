@@ -1,64 +1,102 @@
 import Foundation
 
-// The widget extension can't import the app, so this file is compiled into both. The two copies,
-// Vesper/Features/Widgets/WidgetShelf.swift and VesperWidgets/WidgetShelf.swift, must stay identical;
-// GenerateXcodeProject.swift checks this.
-
 /// What the Home Screen widgets show, written by the app into the shared App Group container.
-struct WidgetShelf: Codable, Equatable {
-    struct Item: Codable, Equatable {
-        var id: String
-        var type: String
-        var title: String
+public struct WidgetShelf: Codable, Equatable, Sendable {
+    public struct Item: Codable, Equatable, Sendable {
+        public var id: String
+        public var type: String
+        public var title: String
         /// Episode label and title, or time left for a movie.
-        var subtitle: String?
+        public var subtitle: String?
         /// Short episode label, such as "S1 · E2".
-        var episodeLabel: String?
+        public var episodeLabel: String?
         /// The short line on a picture: "S1 · E2 · 20m" in Continue Watching, "S1 · E2" in Up Next.
-        var caption: String?
-        var season: Int?
-        var episode: Int?
+        public var caption: String?
+        public var season: Int?
+        public var episode: Int?
         /// Watched fraction, 0...1, for Continue Watching.
-        var progress: Double?
+        public var progress: Double?
         /// Artwork file names inside the shelf directory.
-        var backdropImage: String?
-        var posterImage: String?
+        public var backdropImage: String?
+        public var posterImage: String?
         /// The title's logo, drawn over the backdrop.
-        var logoImage: String?
+        public var logoImage: String?
         /// Where the logo and a backdrop without a printed title came from, so the app needn't ask again.
-        var logoURL: String?
-        var plainBackdropURL: String?
+        public var logoURL: String?
+        public var plainBackdropURL: String?
         /// Remote poster, passed back to the app so the title page has artwork while it loads.
-        var posterURL: String?
+        public var posterURL: String?
         /// The title's media key, used to resume it.
-        var key: String
+        public var key: String
         /// When the title was last played or marked.
-        var updatedAt: Date?
+        public var updatedAt: Date?
         /// Air date of an Up Next episode.
-        var released: Date?
+        public var released: Date?
+
+        public init(
+            id: String, type: String, title: String, subtitle: String? = nil, episodeLabel: String? = nil,
+            caption: String? = nil, season: Int? = nil, episode: Int? = nil, progress: Double? = nil,
+            backdropImage: String? = nil, posterImage: String? = nil, logoImage: String? = nil,
+            logoURL: String? = nil, plainBackdropURL: String? = nil, posterURL: String? = nil,
+            key: String, updatedAt: Date? = nil, released: Date? = nil
+        ) {
+            self.id = id
+            self.type = type
+            self.title = title
+            self.subtitle = subtitle
+            self.episodeLabel = episodeLabel
+            self.caption = caption
+            self.season = season
+            self.episode = episode
+            self.progress = progress
+            self.backdropImage = backdropImage
+            self.posterImage = posterImage
+            self.logoImage = logoImage
+            self.logoURL = logoURL
+            self.plainBackdropURL = plainBackdropURL
+            self.posterURL = posterURL
+            self.key = key
+            self.updatedAt = updatedAt
+            self.released = released
+        }
     }
 
-    struct Catalog: Codable, Equatable {
-        var id: String
-        var title: String
-        var items: [Item]
+    public struct Catalog: Codable, Equatable, Sendable {
+        public var id: String
+        public var title: String
+        public var items: [Item]
+
+        public init(id: String, title: String, items: [Item]) {
+            self.id = id
+            self.title = title
+            self.items = items
+        }
     }
 
-    var continueWatching: [Item] = []
-    var upNext: [Item] = []
-    var library: [Item] = []
+    public var continueWatching: [Item] = []
+    public var upNext: [Item] = []
+    public var library: [Item] = []
     /// The first Home catalogs, for the configurable shelf widget.
-    var catalogs: [Catalog] = []
+    public var catalogs: [Catalog] = []
 
-    static let fileName = "widget-shelf.json"
+    public init(
+        continueWatching: [Item] = [], upNext: [Item] = [], library: [Item] = [], catalogs: [Catalog] = []
+    ) {
+        self.continueWatching = continueWatching
+        self.upNext = upNext
+        self.library = library
+        self.catalogs = catalogs
+    }
+
+    public static let fileName = "widget-shelf.json"
 
     /// Whether Vesper has saved a shelf yet.
-    static var isPublished: Bool {
+    public static var isPublished: Bool {
         guard let directory = SharedContainer.shelfDirectory else { return false }
         return FileManager.default.fileExists(atPath: directory.appending(path: fileName).path)
     }
 
-    static func load() -> WidgetShelf {
+    public static func load() -> WidgetShelf {
         guard let directory = SharedContainer.shelfDirectory,
             let data = try? Data(contentsOf: directory.appending(path: fileName)),
             let shelf = try? JSONDecoder().decode(WidgetShelf.self, from: data)
@@ -66,7 +104,7 @@ struct WidgetShelf: Codable, Equatable {
         return shelf
     }
 
-    func save() throws {
+    public func save() throws {
         guard let directory = SharedContainer.shelfDirectory else { throw CocoaError(.fileNoSuchFile) }
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         try JSONEncoder().encode(self).write(
@@ -76,7 +114,7 @@ struct WidgetShelf: Codable, Equatable {
 
 extension WidgetShelf {
     // Missing lists decode as empty so a file from another version still loads.
-    init(from decoder: Decoder) throws {
+    public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         continueWatching = try container.decodeIfPresent([Item].self, forKey: .continueWatching) ?? []
         upNext = try container.decodeIfPresent([Item].self, forKey: .upNext) ?? []
@@ -86,10 +124,10 @@ extension WidgetShelf {
 }
 
 /// Links from the widgets into the app.
-enum WidgetLink {
-    static let scheme = "vesper"
+public enum WidgetLink {
+    public static let scheme = "vesper"
 
-    enum Action: String {
+    public enum Action: String, Sendable {
         /// Opens the title page.
         case title
         /// Resumes a Continue Watching title, or the latest one when no title is given.
@@ -98,9 +136,9 @@ enum WidgetLink {
         case play
     }
 
-    static let resumeLatest = URL(string: "vesper://resume")!
+    public static let resumeLatest = URL(string: "vesper://resume")!
 
-    static func url(_ action: Action, for item: WidgetShelf.Item) -> URL {
+    public static func url(_ action: Action, for item: WidgetShelf.Item) -> URL {
         var components = URLComponents()
         components.scheme = scheme
         components.host = action.rawValue
@@ -119,11 +157,11 @@ enum WidgetLink {
 /// new names under `ALTAppGroups` in Info.plist; tools that sign with a certificate, such as Feather,
 /// give the app whichever groups its provisioning profile has. Both are read here. Without any group,
 /// as in LiveContainer, there is no container and the widgets say so.
-enum SharedContainer {
-    static let defaultGroup = "group.app.vesper"
+public enum SharedContainer {
+    public static let defaultGroup = "group.app.vesper"
 
     /// The app and the widgets work this out from the same files, so they agree on the folder.
-    static let shelfDirectory: URL? = {
+    public static let shelfDirectory: URL? = {
         for group in groups {
             guard
                 let container = FileManager.default.containerURL(

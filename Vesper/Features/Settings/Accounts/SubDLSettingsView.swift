@@ -1,7 +1,8 @@
 import SwiftUI
 
 struct SubDLSettingsView: View {
-    @AppStorage("subdlLanguage") private var language = PlaybackLanguagePreferences.subtitleSearch
+    @AppStorage(PlaybackLanguagePreferences.subdlKey) private var language = PlaybackLanguagePreferences
+        .subtitleSearch
     @Environment(AppStore.self) private var store
 
     var body: some View {

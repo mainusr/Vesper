@@ -60,7 +60,7 @@ extension AppStore {
             case .none: true
             }
         if activeTrackingService == service || (again && inUse) {
-            Task { await resumeTrakt() }
+            Task { await resumeTracking() }
         } else {
             // This brings its history in as well.
             activeTrackingService = service
@@ -80,12 +80,12 @@ extension AppStore {
         _ = await (trakt, simkl)
     }
 
-    func resumeTrakt() async {
+    func resumeTracking() async {
         if activeTrackingService == .trakt { await trakt.resume(history: history) }
         if activeTrackingService == .simkl { await simkl.synchronize(history: history) }
     }
 
-    func refreshTraktWatchedEpisodes(for item: MediaItem) async {
+    func refreshTrackedEpisodes(for item: MediaItem) async {
         if activeTrackingService == .trakt { await trakt.refreshWatchedEpisodes(for: item, history: history) }
         if activeTrackingService == .simkl { await simkl.synchronize(history: history) }
     }

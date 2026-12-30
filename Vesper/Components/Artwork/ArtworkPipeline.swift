@@ -51,6 +51,7 @@ actor ArtworkPipeline {
     func clearMemory() async {
         memory.removeAll()
         BlurredArtworkCache.images.removeAll()
+        BrowseTileArtwork.clearCache()
         await client.clearMemory()
     }
 
@@ -67,6 +68,8 @@ actor ArtworkPipeline {
         let previous = requests
         requests = SharedRequestPool()
         memory.removeAll()
+        BlurredArtworkCache.images.removeAll()
+        BrowseTileArtwork.clearCache()
         let task = Task {
             await previous.cancelAll()
             await client.clearCache()

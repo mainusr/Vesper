@@ -6,6 +6,8 @@ import VesperCore
 struct PlayerTimelineBar: View {
     /// Its touch area, which is taller than the bar in its middle.
     nonisolated static let height: CGFloat = 44
+    /// Distance from the bar's bottom edge to the top of the visible scrubber and time labels.
+    nonisolated static let visualTopOffset: CGFloat = 30
     let controller: AetherPlaybackController
     let scrubbing: Bool
     let scrubFraction: Double

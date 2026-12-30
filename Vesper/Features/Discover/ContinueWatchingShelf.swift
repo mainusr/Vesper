@@ -35,8 +35,8 @@ struct ContinueWatchingShelf: View {
             }.scrollTargetLayout()
                 .animation(reduceMotion ? nil : .smooth(duration: 0.35), value: records.map(\.media.key))
         }
-        .snapsToCards(margin: 20, stride: cardWidth + 14)
-        .scrollIndicators(.hidden).appScrollEdges()
+        .snapsToCards(margin: Design.pageMargin, stride: cardWidth + 14)
+        .appScrollEdges()
         .onScrollVisibilityChange(threshold: 0.01) { prefetch.isVisible = $0 }
         .modifier(CardShelfPrefetch(prefetch: prefetch, artwork: artwork, titles: records.map(\.media)))
         .navigationDestination(item: $detail) { DetailView(item: $0) }

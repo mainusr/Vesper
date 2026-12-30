@@ -122,7 +122,7 @@ final class AppStore {
             UserDefaults.standard.set(activeTrackingService.rawValue, forKey: TrackingService.preferenceKey)
             trakt.pauseTracking()
             simkl.pause()
-            Task { await resumeTrakt() }
+            Task { await resumeTracking() }
         }
     }
 
@@ -259,8 +259,11 @@ final class AppStore {
             path: "VesperMetadata")
     }
 
-    /// fanart.tv was removed; forget its saved keys and posters.
+    private static let fanartCleanedKey = "fanartLeftoversCleanedV1"
+
+    /// fanart.tv was removed; forget its saved keys and posters once.
     private static func removeFanartLeftovers(_ keychain: SecureStorage.Snapshot) throws {
+        guard !UserDefaults.standard.bool(forKey: fanartCleanedKey) else { return }
         for key in SecureStorage.Key<String>.retiredFanart where keychain.contains(key) {
             try SecureStorage.delete(key)
         }
@@ -268,6 +271,9 @@ final class AppStore {
             let directory = cacheDirectory.appending(path: name)
             guard FileManager.default.fileExists(atPath: directory.path) else { continue }
             try FileManager.default.removeItem(at: directory)
+        }
+        if keychain.isReadable {
+            UserDefaults.standard.set(true, forKey: fanartCleanedKey)
         }
     }
 

@@ -17,14 +17,7 @@ enum DownloadFiles {
         incoming.appending(path: key.id.uuidString + "-" + key.attempt.uuidString)
     }
 
-    static func protect(_ url: URL) throws {
-        try FileManager.default.setAttributes(
-            [.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication], ofItemAtPath: url.path)
-        var url = url
-        var values = URLResourceValues()
-        values.isExcludedFromBackup = true
-        try url.setResourceValues(values)
-    }
+    static func protect(_ url: URL) throws { try PersistenceIO.protect(url) }
 
     static func isArtwork(_ url: URL) -> Bool {
         url.isFileURL
@@ -38,15 +31,9 @@ enum DownloadFiles {
         return ArtworkURL.http(raw)
     }
 
-    static func size(_ url: URL) -> Int64 {
-        ((try? FileManager.default.attributesOfItem(atPath: url.path)[.size]) as? NSNumber)?.int64Value ?? 0
-    }
+    static func size(_ url: URL) -> Int64 { PersistenceIO.fileSize(url) }
 
-    static func prefix(_ url: URL) throws -> Data {
-        let file = try FileHandle(forReadingFrom: url)
-        defer { try? file.close() }
-        return try file.read(upToCount: 4096) ?? Data()
-    }
+    static func prefix(_ url: URL) throws -> Data { try PersistenceIO.filePrefix(url) }
 }
 
 struct DownloadProbe: Sendable {

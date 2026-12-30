@@ -134,7 +134,9 @@ struct BuiltInPlayerView: View {
             let screenCenter = CGPoint(x: videoSize.width / 2, y: videoSize.height / 2)
             let videoCenter = CGPoint(x: screenCenter.x - insets.leading, y: screenCenter.y - insets.top)
             gestureSurface(
-                layers(size: geometry.size, videoCenter: videoCenter, bottomInset: insets.bottom),
+                layers(
+                    size: geometry.size, videoCenter: videoCenter, bottomInset: insets.bottom,
+                    horizontalInset: max(insets.leading, insets.trailing)),
                 center: screenCenter
             )
             .background { milestones }

@@ -68,11 +68,7 @@ public actor SimklClient {
         ownsSession = session == nil
         self.tokens = tokens
         self.persist = persist
-        let configuration = URLSessionConfiguration.ephemeral
-        configuration.timeoutIntervalForRequest = 30
-        let session =
-            session
-            ?? URLSession(configuration: configuration, delegate: RedirectGuard(), delegateQueue: nil)
+        let session = session ?? URLSession.service(requestTimeout: 30)
         self.session = session
         transport = HTTPTransport(session: session, requestTimeout: 30)
     }
@@ -142,8 +138,6 @@ public actor SimklClient {
         }
         throw SimklError.expired
     }
-
-    var hasTokens: Bool { tokens != nil }
 
     /// Takes tokens read after launch, for when Keychain was still locked as the app started.
     public func adopt(_ value: SimklTokens) {

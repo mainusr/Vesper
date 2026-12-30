@@ -63,7 +63,7 @@ import Network
 actor NNTPConnection: DownloadConnection {
     private let config: ServerConfig
     private static let queue = DispatchQueue(
-        label: "de.valentinlehmann.swiftnzb.nntp", attributes: .concurrent)
+        label: "app.vesper.downloads.nntp", attributes: .concurrent)
 
     /// Bounds connect + greeting + auth so an unreachable host or a silent server can't hang a
     /// worker (or the "Test Connection" probe) forever.
@@ -184,7 +184,7 @@ actor NNTPConnection: DownloadConnection {
         // The message-ID comes from untrusted NZB XML. A CR/LF (or space/bracket) would let a
         // crafted ID inject a second command onto the wire or desync request/response pairing,
         // so reject anything that isn't a well-formed ID before sending.
-        guard Self.isValidMessageID(messageID) else {
+        guard NNTP.isValidMessageID(messageID) else {
             throw NNTPError.articleUnavailable(code: 430)
         }
         try await send("BODY <\(messageID)>")
@@ -206,17 +206,6 @@ actor NNTPConnection: DownloadConnection {
         default:
             throw NNTPError.protocolError("unexpected BODY response \(status.code)")
         }
-    }
-
-    /// A syntactically safe message-ID: no whitespace/control bytes and no angle brackets (we add
-    /// our own), non-empty, and length-bounded.
-    static func isValidMessageID(_ id: String) -> Bool {
-        guard !id.isEmpty, id.utf8.count <= 1000 else { return false }
-        for scalar in id.unicodeScalars {
-            if scalar.value < 0x21 || scalar.value > 0x7E { return false }  // printable ASCII only
-            if scalar == "<" || scalar == ">" { return false }
-        }
-        return true
     }
 
     // MARK: - Auth
@@ -350,9 +339,5 @@ actor NNTPConnection: DownloadConnection {
     func close() {}
     let lastActivity = ContinuousClock.now
     func fetchBody(messageID: String) throws -> [Data] { throw NNTPError.notConnected }
-    static func isValidMessageID(_ id: String) -> Bool {
-        !id.isEmpty && id.utf8.count <= 1000
-            && id.utf8.allSatisfy { $0 >= 0x21 && $0 <= 0x7e && $0 != 60 && $0 != 62 }
-    }
 }
 #endif

@@ -126,9 +126,9 @@ def is_bundle_signature(name):
         len(parts) >= 5 and parts[2] == "PlugIns" and parts[4] == "_CodeSignature")
 
 
-def optimize(ipa, root):
+def optimize(ipa, root, *, native_icon=False):
     # Audit private symbols before stripping them from release binaries.
-    verify(ipa, root, unstripped=True, write_checksum=False)
+    verify(ipa, root, unstripped=True, write_checksum=False, native_icon=native_icon)
     tool = strip_command()
     original_size = ipa.stat().st_size
     with tempfile.TemporaryDirectory(prefix="vesper-ipa-", dir=ipa.parent) as directory:
@@ -180,14 +180,14 @@ def optimize(ipa, root):
                     item = copy(entry)
                     item.compress_type = zipfile.ZIP_DEFLATED
                     destination.writestr(item, data, compresslevel=9)
-        verify(output, root, write_checksum=False)
+        verify(output, root, write_checksum=False, native_icon=native_icon)
         with zipfile.ZipFile(output) as final:
             unpacked = sum(item.file_size for item in final.infolist())
         compressed = output.stat().st_size
         if compressed >= original_size:
             raise ValueError("Optimized IPA is not smaller than the original")
         output.replace(ipa)
-    verify(ipa, root)
+    verify(ipa, root, native_icon=native_icon)
     print(f"IPA download: {original_size / 2**20:.2f} → {compressed / 2**20:.2f} MiB")
     print(f"Unpacked bundle: {original_unpacked / 2**20:.2f} → {unpacked / 2**20:.2f} MiB")
 
@@ -195,9 +195,10 @@ def optimize(ipa, root):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("ipa", type=Path)
+    parser.add_argument("--native-icon", action="store_true", help="Require the compiled Icon Composer app icon")
     arguments = parser.parse_args()
     try:
-        optimize(arguments.ipa, Path(__file__).resolve().parent.parent)
+        optimize(arguments.ipa, Path(__file__).resolve().parent.parent, native_icon=arguments.native_icon)
     except (OSError, ValueError, KeyError, struct.error, zipfile.BadZipFile, subprocess.CalledProcessError) as error:
         detail = error.stderr if isinstance(error, subprocess.CalledProcessError) else str(error)
         sys.exit(f"IPA optimization failed: {detail}")

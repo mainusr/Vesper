@@ -1,6 +1,7 @@
 import CryptoKit
 import Foundation
 import VesperCore
+import VesperWidgetShared
 
 struct WidgetArtworkJob: Sendable {
     let file: String
@@ -169,9 +170,7 @@ struct WidgetShelfContents {
     }
 
     private static func remaining(_ record: WatchRecord) -> String? {
-        let seconds = record.duration - record.elapsed
-        guard record.duration > 0, seconds >= 60 else { return nil }
-        let minutes = Int(seconds / 60)
-        return (minutes >= 60 ? "\(minutes / 60)h \(minutes % 60)m" : "\(minutes)m") + " left"
+        guard record.duration > 0, record.duration - record.elapsed >= 60 else { return nil }
+        return record.timeLeft + " left"
     }
 }

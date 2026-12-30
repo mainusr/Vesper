@@ -103,13 +103,16 @@ extension SecureStorage.Key where Value == [InstalledAddon] {
 
 extension SecureStorage.Key where Value == String {
     static var nzbfinderAPIKey: Self { Self(account: "nzbfinderAPIKey") }
-
     static var tmdbCredential: Self { Self(account: "tmdbCredential") }
     static var mdblistKey: Self { Self(account: "mdblistKey") }
-
+    static var subdlAPIKey: Self { Self(account: "subdlAPIKey") }
     static var heroCatalog: Self { Self(account: "heroCatalog") }
     /// What earlier versions saved for fanart.tv, kept only so it can be deleted.
     static var retiredFanart: [Self] { [Self(account: "fanartCredentials"), Self(account: "fanartKey")] }
+
+    static func archivePassword(_ id: UUID) -> Self {
+        Self(account: "usenetArchivePassword:" + id.uuidString)
+    }
 }
 
 extension SecureStorage.Key where Value == CatalogPreferences {
@@ -122,6 +125,18 @@ extension SecureStorage.Key where Value == TVDBCredentials {
 
 extension SecureStorage.Key where Value == TraktTokens {
     static var traktTokens: Self { Self(account: "traktTokens") }
+}
+
+extension SecureStorage.Key where Value == SimklTokens {
+    static var simklTokens: Self { Self(account: "simklTokens") }
+}
+
+extension SecureStorage.Key where Value == UsenetProvider {
+    static var usenetProvider: Self { Self(account: "usenetProvider") }
+}
+
+extension SecureStorage.Key where Value == [UsenetProvider] {
+    static var usenetBackupProviders: Self { Self(account: "usenetBackupProviders") }
 }
 
 enum StorageError: LocalizedError {
@@ -192,26 +207,4 @@ enum WatchProgressStorage {
         WatchProgressRepository(
             url: LibraryStorage.url.deletingLastPathComponent().appending(path: "watch-progress.json"))
     }
-}
-
-extension SecureStorage.Key where Value == UsenetProvider {
-    static var usenetProvider: Self { Self(account: "usenetProvider") }
-}
-
-extension SecureStorage.Key where Value == String {
-    static func archivePassword(_ id: UUID) -> Self {
-        Self(account: "usenetArchivePassword:" + id.uuidString)
-    }
-}
-
-extension SecureStorage.Key where Value == [UsenetProvider] {
-    static var usenetBackupProviders: Self { Self(account: "usenetBackupProviders") }
-}
-
-extension SecureStorage.Key where Value == SimklTokens {
-    static var simklTokens: Self { Self(account: "simklTokens") }
-}
-
-extension SecureStorage.Key where Value == String {
-    static var subdlAPIKey: Self { Self(account: "subdlAPIKey") }
 }
