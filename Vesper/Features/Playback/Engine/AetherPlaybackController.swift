@@ -102,11 +102,17 @@ final class AetherPlaybackController {
     @ObservationIgnored private var cachePlan = StreamingCache.Plan.smallest
     @ObservationIgnored private var spaceWatch: Task<Void, Never>?
     private let captionObserver = CaptionStyleObserver()
+    private(set) var activeASSHeader: ASSHeader?
+    private(set) var subtitleFontRevision = 0
+    @ObservationIgnored let subtitleFontRegistry = SubtitleFontRegistry()
+    @ObservationIgnored private var cachedRawASSHeader: String?
 
     var captionStyle: SubtitleCaptionStyle { captionObserver.style }
     var captionProfiles: [CaptionStyleProfile] { captionObserver.profiles }
     var activeCaptionProfileID: String { captionObserver.activeProfileID }
+    var usesSourceSubtitleStyle: Bool { captionObserver.usesSourceStyle }
     func selectCaptionProfile(_ id: String) { captionObserver.selectProfile(id) }
+    func selectSourceSubtitleStyle() { captionObserver.selectSourceStyle() }
 
     init(
         url: URL, resumeSeconds: Double = 0, isLive: Bool = false,
@@ -185,6 +191,10 @@ final class AetherPlaybackController {
             .sink { [weak self] player in self?.adoptPlayer(player) }.store(in: &subscriptions)
         engine.$startupProgress.sink { [weak self] in self?.noteStart($0?.checkpoint) }
             .store(in: &subscriptions)
+        engine.$fontAttachments.receive(on: RunLoop.main)
+            .sink { [weak self] fonts in self?.registerSubtitleFonts(fonts) }.store(in: &subscriptions)
+        engine.$sidecarASSHeader.receive(on: RunLoop.main)
+            .sink { [weak self] _ in self?.synchronize() }.store(in: &subscriptions)
     }
 
     /// Opens a failed stream again in this player from a fresh link, where it was, or at its resume
@@ -286,9 +296,10 @@ final class AetherPlaybackController {
     private var loadOptions: LoadOptions {
         var options = LoadOptions(isLive: isLive, autoplay: false)
         options.preferredDecodePath = decoder
-        // Neither is shown here, and both are read from the server as playback starts.
+        // Background scrub previews are unused here; skip MKV font attachments unless Original style is active.
         options.generatesBackgroundScrubPreviews = false
-        options.skipsContainerAttachments = true
+        options.skipsContainerAttachments = !captionObserver.usesSourceStyle
+        options.preserveASSMarkup = true
         if !isLive { options.probesize = Self.probeBytes }
         options.preferredAudioLanguages = picks.audioLanguages
         options.preferredSubtitleLanguages = picks.subtitleLanguages
@@ -671,6 +682,9 @@ final class AetherPlaybackController {
         externalScreen = nil
         nowPlaying?.invalidate()
         nowPlaying = nil
+        subtitleFontRegistry.clear()
+        cachedRawASSHeader = nil
+        activeASSHeader = nil
         let engine = engine
         let lease = audioSessionLease
         let subtitles = downloadedSubtitles
@@ -750,6 +764,8 @@ final class AetherPlaybackController {
         }
         update(\.subtitleTracks, to: engine.subtitleTracks.compactMap(Self.track))
         update(\.selectedSubtitle, to: Self.trackID(engine.activeSubtitleTrackIndex))
+        synchronizeASSHeader(engine)
+        if !engine.fontAttachments.isEmpty { registerSubtitleFonts(engine.fontAttachments) }
         update(
             \.chapters,
             to: engine.mediaChapters.map {
@@ -757,6 +773,22 @@ final class AetherPlaybackController {
                     name: $0.name, startSeconds: $0.startSeconds,
                     endSeconds: $0.startSeconds + $0.durationSeconds)
             })
+    }
+
+    private func synchronizeASSHeader(_ engine: AetherEngine) {
+        let activeTrack = engine.activeSubtitleTrackIndex.flatMap { id in
+            engine.subtitleTracks.first { $0.id == id }
+        }
+        let rawHeader = activeTrack?.assHeader ?? engine.sidecarASSHeader
+        guard rawHeader != cachedRawASSHeader else { return }
+        cachedRawASSHeader = rawHeader
+        activeASSHeader = rawHeader.map { SourceSubtitleParser.parseHeader($0) }
+    }
+
+    private func registerSubtitleFonts(_ attachments: [FontAttachment]) {
+        guard !stopped, !attachments.isEmpty else { return }
+        subtitleFontRegistry.register(attachments)
+        update(\.subtitleFontRevision, to: subtitleFontRegistry.revision)
     }
 
     private func synchronizePicture(_ engine: AetherEngine) {

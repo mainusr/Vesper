@@ -35,32 +35,50 @@ struct AetherVideoSurface: View {
             if !controller.pictureInPictureState.isPresented, showsSubtitles {
                 GeometryReader { geometry in
                     let cues = controller.activeSubtitleCues
-                    let style = controller.captionStyle
-                    // A TV is seen from across the room, so its text grows with the screen.
-                    let baseSize: CGFloat =
-                        externalSurface == nil ? 22 : max(22, geometry.size.height * 0.045)
-                    let styledText = style.attributedText(for: cues, baseFontSize: baseSize)
+                    let frameRect = videoRect(in: geometry.size)
                     ForEach(cues) { cue in
                         if case .image(let subtitle) = cue.body {
                             let rect = adjustedBitmapRect(
-                                subtitleRect(subtitle, size: geometry.size), in: geometry.size)
+                                subtitleRect(subtitle, video: frameRect, in: geometry.size), in: geometry.size)
                             Image(decorative: subtitle.cgImage, scale: 1).resizable()
                                 .frame(width: rect.width, height: rect.height)
                                 .position(x: rect.midX, y: rect.midY)
                                 .opacity(hidesSubtitles ? 0 : 1)
                         }
                     }
-                    if !styledText.characters.isEmpty {
-                        VStack {
-                            Spacer(minLength: 0)
-                            StyledCaptionBlock(text: styledText, style: style)
-                                .minimumScaleFactor(0.75)
-                                .frame(maxHeight: subtitleMaxHeight, alignment: .bottom)
-                                .padding(.horizontal, subtitleHorizontalInset)
-                                .padding(.bottom, subtitleBottom)
-                                .opacity(hidesSubtitles ? 0 : 1)
+                    if controller.usesSourceSubtitleStyle {
+                        let blocks = SourceSubtitleParser.parse(cues: cues, header: controller.activeASSHeader)
+                        if !blocks.isEmpty {
+                            SourceSubtitleOverlay(
+                                blocks: blocks,
+                                videoRect: frameRect,
+                                containerSize: geometry.size,
+                                subtitleBottom: subtitleBottom,
+                                subtitleHorizontalInset: subtitleHorizontalInset,
+                                subtitleMaxHeight: subtitleMaxHeight,
+                                hidesSubtitles: hidesSubtitles,
+                                fontRegistry: controller.subtitleFontRegistry,
+                                fontRevision: controller.subtitleFontRevision
+                            )
                         }
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    } else {
+                        let style = controller.captionStyle
+                        // A TV is seen from across the room, so its text grows with the screen.
+                        let baseSize: CGFloat =
+                            externalSurface == nil ? 22 : max(22, geometry.size.height * 0.045)
+                        let styledText = style.attributedText(for: cues, baseFontSize: baseSize)
+                        if !styledText.characters.isEmpty {
+                            VStack {
+                                Spacer(minLength: 0)
+                                StyledCaptionBlock(text: styledText, style: style)
+                                    .minimumScaleFactor(0.75)
+                                    .frame(maxHeight: subtitleMaxHeight, alignment: .bottom)
+                                    .padding(.horizontal, subtitleHorizontalInset)
+                                    .padding(.bottom, subtitleBottom)
+                                    .opacity(hidesSubtitles ? 0 : 1)
+                            }
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        }
                     }
                 }
                 .allowsHitTesting(false)
@@ -97,17 +115,25 @@ struct AetherVideoSurface: View {
         return shifted
     }
 
-    private func subtitleRect(_ subtitle: SubtitleImage, size: CGSize) -> CGRect {
+    private func videoRect(in size: CGSize) -> CGRect {
         let ratio = controller.videoAspect > 0 ? controller.videoAspect : 16 / 9
         let scale =
             controller.fillsScreen
             ? max(size.width / ratio, size.height) : min(size.width / ratio, size.height)
         let video = CGSize(width: scale * ratio, height: scale)
+        return CGRect(
+            x: (size.width - video.width) / 2,
+            y: (size.height - video.height) / 2,
+            width: video.width,
+            height: video.height)
+    }
+
+    private func subtitleRect(_ subtitle: SubtitleImage, video: CGRect, in size: CGSize) -> CGRect {
         let canvasHeight =
             subtitle.canvasSize.width > 0
             ? video.width * subtitle.canvasSize.height / subtitle.canvasSize.width : video.height
         return CGRect(
-            x: (size.width - video.width) / 2 + subtitle.position.minX * video.width,
+            x: video.minX + subtitle.position.minX * video.width,
             y: (size.height - canvasHeight) / 2 + subtitle.position.minY * canvasHeight,
             width: subtitle.position.width * video.width, height: subtitle.position.height * canvasHeight)
     }

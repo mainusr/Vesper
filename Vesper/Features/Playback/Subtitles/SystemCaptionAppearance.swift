@@ -28,35 +28,76 @@ enum SystemCaptionAppearance {
     }
 }
 
-/// Publishes the active iOS system caption style and updates live whenever it changes in-app or in Settings.
+/// Persists whether Vesper renders subtitles using source styling (ASS/SRT/VTT/Teletext) or iOS caption styles.
+enum SubtitleAppearancePreference {
+    static let key = "useSourceSubtitleStyle"
+    static let didChangeNotification = Notification.Name("VesperSubtitleAppearanceDidChange")
+
+    static var usesSourceStyle: Bool {
+        get { UserDefaults.standard.bool(forKey: key) }
+        set {
+            guard UserDefaults.standard.bool(forKey: key) != newValue else { return }
+            UserDefaults.standard.set(newValue, forKey: key)
+            NotificationCenter.default.post(name: didChangeNotification, object: nil)
+        }
+    }
+}
+
+/// Publishes the active subtitle style (iOS system caption profile or Original source style) and updates live.
 @MainActor @Observable
 final class CaptionStyleObserver {
+    static let sourceStyleID = "com.vesper.subtitleStyle.source"
+
     private(set) var style: SubtitleCaptionStyle
     private(set) var activeProfileID: String
     private(set) var profiles: [CaptionStyleProfile]
+    private(set) var usesSourceStyle: Bool
     @ObservationIgnored private var observation: SubtitleCaptionStyle.Observation?
+    @ObservationIgnored private var preferenceToken: NSObjectProtocol?
+
+    var selectedStyleID: String { usesSourceStyle ? Self.sourceStyleID : activeProfileID }
 
     init() {
         style = .current()
         activeProfileID = SystemCaptionAppearance.activeProfileID
         profiles = SystemCaptionAppearance.profiles
+        usesSourceStyle = SubtitleAppearancePreference.usesSourceStyle
         observation = SubtitleCaptionStyle.observeChanges { [weak self] newStyle in
             Task { @MainActor [weak self] in
                 self?.refresh(style: newStyle)
             }
         }
+        preferenceToken = NotificationCenter.default.addObserver(
+            forName: SubtitleAppearancePreference.didChangeNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor [weak self] in
+                self?.refresh()
+            }
+        }
+    }
+
+    isolated deinit {
+        if let preferenceToken { NotificationCenter.default.removeObserver(preferenceToken) }
     }
 
     func refresh(style updatedStyle: SubtitleCaptionStyle? = nil) {
         let nextStyle = updatedStyle ?? .current()
         let nextProfileID = SystemCaptionAppearance.activeProfileID
         let nextProfiles = SystemCaptionAppearance.profiles
+        let nextSource = SubtitleAppearancePreference.usesSourceStyle
         if style != nextStyle { style = nextStyle }
         if activeProfileID != nextProfileID { activeProfileID = nextProfileID }
         if profiles != nextProfiles { profiles = nextProfiles }
+        if usesSourceStyle != nextSource { usesSourceStyle = nextSource }
+    }
+
+    func selectSourceStyle() {
+        SubtitleAppearancePreference.usesSourceStyle = true
+        refresh()
     }
 
     func selectProfile(_ id: String) {
+        SubtitleAppearancePreference.usesSourceStyle = false
         SystemCaptionAppearance.selectProfile(id)
         refresh()
     }
@@ -104,7 +145,7 @@ extension SubtitleCaptionStyle {
         return font
     }
 
-    /// Combines active text and rich-text cues into a styled `AttributedString`.
+    /// Combines active text, rich-text, and raw ASS cues into a styled `AttributedString`.
     func attributedText(for cues: [SubtitleCue], baseFontSize: CGFloat) -> AttributedString {
         var combined = AttributedString()
         var wroteAny = false
@@ -112,6 +153,11 @@ extension SubtitleCaptionStyle {
             switch cue.body {
             case .text(let value):
                 guard !value.isEmpty else { continue }
+                if SourceSubtitleParser.isRawASSEventLine(value) {
+                    let runs = SourceSubtitleParser.plainRuns(fromRawASSEventLine: value)
+                    appendRichRuns(runs, baseFontSize: baseFontSize, to: &combined, wroteAny: &wroteAny)
+                    continue
+                }
                 if wroteAny { combined.append(AttributedString("\n")) }
                 var segment = AttributedString(value)
                 segment.font = resolvedFont(baseSize: baseFontSize)
@@ -119,25 +165,32 @@ extension SubtitleCaptionStyle {
                 combined.append(segment)
                 wroteAny = true
             case .richText(let runs):
-                let hasContent = runs.contains { !$0.text.isEmpty }
-                guard hasContent else { continue }
-                if wroteAny { combined.append(AttributedString("\n")) }
-                for run in runs where !run.text.isEmpty {
-                    var segment = AttributedString(run.text)
-                    segment.font = resolvedFont(
-                        baseSize: baseFontSize, cueFont: run.fontName,
-                        bold: run.isBold, italic: run.isItalic)
-                    segment.foregroundColor = resolvedTextColor(cue: run.color)
-                    if run.isUnderlined { segment.underlineStyle = .single }
-                    if run.isStruckThrough { segment.strikethroughStyle = .single }
-                    combined.append(segment)
-                }
-                wroteAny = true
+                appendRichRuns(runs, baseFontSize: baseFontSize, to: &combined, wroteAny: &wroteAny)
             case .image:
                 continue
             }
         }
         return combined
+    }
+
+    private func appendRichRuns(
+        _ runs: [SubtitleTextRun], baseFontSize: CGFloat,
+        to combined: inout AttributedString, wroteAny: inout Bool
+    ) {
+        let hasContent = runs.contains { !$0.text.isEmpty }
+        guard hasContent else { return }
+        if wroteAny { combined.append(AttributedString("\n")) }
+        for run in runs where !run.text.isEmpty {
+            var segment = AttributedString(run.text)
+            segment.font = resolvedFont(
+                baseSize: baseFontSize, cueFont: run.fontName,
+                bold: run.isBold, italic: run.isItalic)
+            segment.foregroundColor = resolvedTextColor(cue: run.color)
+            if run.isUnderlined { segment.underlineStyle = .single }
+            if run.isStruckThrough { segment.strikethroughStyle = .single }
+            combined.append(segment)
+        }
+        wroteAny = true
     }
 
     private static func swiftUIColor(_ color: SubtitleColor, opacity: Double) -> Color {

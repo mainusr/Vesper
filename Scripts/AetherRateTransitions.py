@@ -24,6 +24,31 @@ PATCHES = [
         }
 """,
     ),
+    (
+        "Sources/AetherEngine/Renderer/SubtitleFrameCompositor.swift",
+        """            case .text(let text):
+                drawTextBlock([SubtitleTextRun(text: text, color: nil)], placement: cue.placement,
+                              in: ctx, layout: layout, style: style, frameWidth: frameWidth,
+                              frameHeight: frameHeight, baselineFromBottom: &textBaselineFromBottom)
+""",
+        """            case .text(let text):
+                let first = text.split(separator: "\\n", maxSplits: 1, omittingEmptySubsequences: true).first ?? text[...]
+                let fields = first.split(separator: ",", maxSplits: 8, omittingEmptySubsequences: false)
+                if fields.count == 9, Int(fields[0]) != nil {
+                    for subline in text.split(separator: "\\n", omittingEmptySubsequences: true) {
+                        if let parsed = SubtitleRectText.styledRuns(fromASSEventLine: String(subline)) {
+                            drawTextBlock(parsed.runs, placement: parsed.placement ?? cue.placement,
+                                          in: ctx, layout: layout, style: style, frameWidth: frameWidth,
+                                          frameHeight: frameHeight, baselineFromBottom: &textBaselineFromBottom)
+                        }
+                    }
+                } else {
+                    drawTextBlock([SubtitleTextRun(text: text, color: nil)], placement: cue.placement,
+                                  in: ctx, layout: layout, style: style, frameWidth: frameWidth,
+                                  frameHeight: frameHeight, baselineFromBottom: &textBaselineFromBottom)
+                }
+""",
+    ),
 ]
 
 

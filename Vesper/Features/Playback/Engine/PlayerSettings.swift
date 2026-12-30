@@ -47,18 +47,37 @@ import VesperCore
                 })
         var subtitleChildren: [UIMenuElement] = [subtitleTrackChoices]
         let profiles = controller.captionProfiles
+        let usesSource = controller.usesSourceSubtitleStyle
+        let sourceChoice = UIMenu(
+            options: .displayInline,
+            children: [
+                UIAction(
+                    title: "Original",
+                    subtitle: "ASS & source formatting",
+                    state: usesSource ? .on : .off
+                ) { _ in
+                    Haptics.play(.selection)
+                    controller.selectSourceSubtitleStyle()
+                    changed()
+                }
+            ])
+        var styleChildren: [UIMenuElement] = [sourceChoice]
         if !profiles.isEmpty {
             let activeProfile = controller.activeCaptionProfileID
-            let styleMenu = UIMenu(
-                title: "Style", image: UIImage(systemName: "textformat"), options: .singleSelection,
-                children: profiles.map { profile in
-                    choice(profile.name, selected: activeProfile == profile.id) {
-                        Haptics.play(.selection)
-                        controller.selectCaptionProfile(profile.id)
-                    }
-                })
-            subtitleChildren.append(styleMenu)
+            styleChildren.append(
+                UIMenu(
+                    options: .displayInline,
+                    children: profiles.map { profile in
+                        choice(profile.name, selected: !usesSource && activeProfile == profile.id) {
+                            Haptics.play(.selection)
+                            controller.selectCaptionProfile(profile.id)
+                        }
+                    }))
         }
+        let styleMenu = UIMenu(
+            title: "Style", image: UIImage(systemName: "textformat"),
+            children: styleChildren)
+        subtitleChildren.append(styleMenu)
         let onlineSubtitles = UIAction(
             title: "Fetch Subtitles", subtitle: hasSubtitleKey ? nil : "Add a SubDL key in Settings",
             image: UIImage(systemName: "magnifyingglass"),
