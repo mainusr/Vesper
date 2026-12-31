@@ -42,7 +42,10 @@ struct TVDBResponse<Value: Codable & Sendable>: Codable, Sendable {
 struct TVDBLinks: Codable, Sendable { let next: String? }
 struct TVDBLogin: Codable, Sendable { let token: String }
 struct TVDBRemoteMatch: Codable, Sendable { let series: TVDBRecord? }
-struct TVDBRecord: Codable, Sendable { let id: Int }
+struct TVDBRecord: Codable, Sendable {
+    let id: Int
+    let episodes: [TVDBEpisode]?
+}
 struct TVDBRemoteID: Codable, Sendable {
     let id: String
     let sourceName: String?
@@ -95,6 +98,7 @@ struct TVDBCharacter: Codable, Sendable {
 struct TVDBSeries: Codable, Sendable {
     let id: Int
     let overview: String?
+    let originalLanguage: String?
     let image: String?
     let firstAired: String?
     let averageRuntime: Int?
@@ -115,8 +119,12 @@ extension TVDBNamedRecord {
 }
 
 struct TVDBEpisodes: Codable, Sendable {
+    let id: Int?
     let series: TVDBRecord?
     let episodes: [TVDBEpisode]?
+
+    var resolvedSeriesID: Int? { series?.id ?? id }
+    var resolvedEpisodes: [TVDBEpisode]? { episodes ?? series?.episodes }
 }
 
 struct TVDBEpisode: Codable, Sendable {

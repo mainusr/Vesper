@@ -48,11 +48,11 @@ public actor TVDBClient {
     }
 
     public nonisolated static func detailsKey(_ item: MediaItem, credentials: TVDBCredentials) -> String {
-        "tvdb:" + credentials.fingerprint + ":details-v3:" + item.key
+        "tvdb:" + credentials.fingerprint + ":details-v4:" + item.key
     }
 
     public nonisolated static func episodesKey(id: Int, season: Int, credentials: TVDBCredentials) -> String {
-        "tvdb:" + credentials.fingerprint + ":episodes:\(id):\(season)"
+        "tvdb:" + credentials.fingerprint + ":episodes-eng:\(id):\(season)"
     }
 
     private func token(_ credentials: TVDBCredentials) async throws -> String {
@@ -242,6 +242,61 @@ public actor TVDBClient {
             guard generation == current else { throw CancellationError() }
             return cached.value
         }
+        let translated = try await fetchTranslatedSeasonRecords(
+            id: id, season: season, credentials: credentials, refresh: refresh)
+        let records: [TVDBEpisode]
+        if let translated, !translated.isEmpty {
+            records = translated
+        } else {
+            records = try await fetchDefaultSeasonRecords(
+                id: id, season: season, credentials: credentials, refresh: refresh)
+        }
+        try Task.checkCancellation()
+        guard generation == current else { throw CancellationError() }
+        await disk?.save(records, key: key, token: cacheToken)
+        return records
+    }
+
+    /// Requests English episode titles and overviews from TheTVDB (`/episodes/official/eng`), which
+    /// returns all seasons paginated and filters to `season`. Returns nil when no English translation exists.
+    private func fetchTranslatedSeasonRecords(
+        id: Int, season: Int, credentials: TVDBCredentials, refresh: Bool
+    ) async throws -> [TVDBEpisode]? {
+        var page = 0, seenIDs = Set<Int>(), records: [TVDBEpisode] = []
+        while true {
+            guard
+                let response = try await fetch(
+                    TVDBEpisodes.self,
+                    path: "series/\(id)/episodes/official/eng?page=\(page)",
+                    credentials: credentials, refresh: refresh)
+            else {
+                return records.isEmpty ? nil : records
+            }
+            guard let data = response.data, data.resolvedSeriesID == id,
+                let episodes = data.resolvedEpisodes
+            else { throw TVDBError.invalidResponse }
+            guard episodes.allSatisfy({ $0.seriesId == nil || $0.seriesId == id }) else {
+                throw TVDBError.invalidResponse
+            }
+            var addedAny = false
+            for episode in episodes {
+                if seenIDs.insert(episode.id).inserted {
+                    addedAny = true
+                    if episode.seasonNumber == season { records.append(episode) }
+                }
+            }
+            let hasNext = response.links?.next?.isEmpty == false
+            if !hasNext { break }
+            guard addedAny, page < 499 else { throw TVDBError.invalidResponse }
+            page += 1
+        }
+        return records
+    }
+
+    /// Fallback when TheTVDB has no English episode translation for a series.
+    private func fetchDefaultSeasonRecords(
+        id: Int, season: Int, credentials: TVDBCredentials, refresh: Bool
+    ) async throws -> [TVDBEpisode] {
         var page = 0, seenIDs = Set<Int>(), records: [TVDBEpisode] = []
         while true {
             guard
@@ -249,7 +304,8 @@ public actor TVDBClient {
                     TVDBEpisodes.self,
                     path: "series/\(id)/episodes/official?season=\(season)&page=\(page)",
                     credentials: credentials, refresh: refresh),
-                let data = response.data, data.series?.id == id, let episodes = data.episodes
+                let data = response.data, data.resolvedSeriesID == id,
+                let episodes = data.resolvedEpisodes
             else { throw TVDBError.invalidResponse }
             guard
                 episodes.allSatisfy({ ($0.seriesId == nil || $0.seriesId == id) && $0.seasonNumber == season }
@@ -263,9 +319,6 @@ public actor TVDBClient {
             // Only advance our own trusted endpoint; never follow provider-supplied URLs with auth.
             page += 1
         }
-        try Task.checkCancellation()
-        guard generation == current else { throw CancellationError() }
-        await disk?.save(records, key: key, token: cacheToken)
         return records
     }
 

@@ -26,8 +26,13 @@ extension TVDBSeries {
     }
 
     private var englishOverview: String? {
-        let english = translations?.overviewTranslations?.first { $0.language == "eng" }
-        return english?.overview?.nonempty ?? overview?.nonempty
+        if let english = translations?.overviewTranslations?.first(where: { $0.language == "eng" })?
+            .overview?.nonempty
+        {
+            return english
+        }
+        guard originalLanguage == nil || originalLanguage == "eng" else { return nil }
+        return overview?.nonempty
     }
 
     private var imdbID: String? {

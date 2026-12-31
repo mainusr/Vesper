@@ -172,7 +172,7 @@ struct EpisodeCard: View {
             .buttonStyle(.plain).accessibilityLabel("Options for \(episode.displayTitle)")
         }
         .foregroundStyle(.white.opacity(0.85))
-        .bakedShadow(color: .black.opacity(0.55), radius: 4, y: 0)
+        .shadow(color: .black.opacity(0.55), radius: 4, x: 0, y: 0)
         .padding(.horizontal, EpisodeCardLayout.captionHorizontalPadding).padding(.bottom, 4)
     }
 

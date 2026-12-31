@@ -527,13 +527,18 @@ extension TMDBClient {
         var seen = Set<Int>()
         let episodes = result.episodes.filter {
             $0.seasonNumber == season && $0.episodeNumber > 0 && seen.insert($0.episodeNumber).inserted
-        }.map {
-            Episode(
-                id: "\(media.playbackID):\(season):\($0.episodeNumber)", title: $0.name, name: nil,
+        }.map { row in
+            let title = row.name?.trimmingCharacters(in: .whitespacesAndNewlines)
+            let overview = row.overview?.trimmingCharacters(in: .whitespacesAndNewlines)
+            return Episode(
+                id: "\(media.playbackID):\(season):\(row.episodeNumber)",
+                title: title?.isEmpty == false ? title : nil, name: nil,
                 season: season,
-                episode: $0.episodeNumber, overview: $0.overview,
-                thumbnail: config.episodeImage($0.stillPath),
-                released: $0.airDate, streams: nil, runtimeMinutes: $0.runtime.flatMap { $0 > 0 ? $0 : nil })
+                episode: row.episodeNumber,
+                overview: overview?.isEmpty == false ? overview : nil,
+                thumbnail: config.episodeImage(row.stillPath),
+                released: row.airDate, streams: nil,
+                runtimeMinutes: row.runtime.flatMap { $0 > 0 ? $0 : nil })
         }.sorted { ($0.episode ?? 0) < ($1.episode ?? 0) }
         await diskCache?.save(episodes, key: diskKey, token: token)
         return episodes
