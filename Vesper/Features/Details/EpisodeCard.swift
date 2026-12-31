@@ -153,6 +153,7 @@ struct EpisodeCard: View {
                     Image(systemName: comingDate == nil ? "play.fill" : "calendar").font(.caption)
                     Text(comingDate ?? playbackLabel).font(.subheadline.weight(.medium))
                 }
+                .shadow(color: .black.opacity(0.55), radius: 4, x: 0, y: 0)
                 .frame(
                     minWidth: Design.minimumHitTarget, minHeight: Design.minimumHitTarget, alignment: .leading
                 )
@@ -166,13 +167,13 @@ struct EpisodeCard: View {
                 TitlePreviewMenu { actions }
             } label: {
                 Image(systemName: "ellipsis").font(.body.weight(.bold))
+                    .shadow(color: .black.opacity(0.55), radius: 4, x: 0, y: 0)
                     .frame(width: Design.minimumHitTarget, height: Design.minimumHitTarget)
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain).accessibilityLabel("Options for \(episode.displayTitle)")
         }
         .foregroundStyle(.white.opacity(0.85))
-        .shadow(color: .black.opacity(0.55), radius: 4, x: 0, y: 0)
         .padding(.horizontal, EpisodeCardLayout.captionHorizontalPadding).padding(.bottom, 4)
     }
 
