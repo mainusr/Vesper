@@ -431,14 +431,23 @@ final class SimklStore {
     func flushScrobbles() async { await scrobbleDelivery.flush() }
 
     func setWatched(_ watched: Bool, media: MediaItem, videoID: String?) {
-        queueWatched(
-            TraktHistoryChange(media: media, videoID: videoID, action: watched ? .watched : .unwatched))
+        queueWatched([
+            TraktHistoryChange(media: media, videoID: videoID, action: watched ? .watched : .unwatched)
+        ])
     }
 
-    private func queueWatched(_ change: TraktHistoryChange) {
-        guard enabled, isConnected, syncWatched else { return }
+    func setWatched(_ watched: Bool, media: MediaItem, videoIDs: [String]) {
+        guard !videoIDs.isEmpty else { return }
+        let action: TraktHistoryChange.Action = watched ? .watched : .unwatched
+        queueWatched(videoIDs.map { TraktHistoryChange(media: media, videoID: $0, action: action) })
+    }
+
+    private func queueWatched(_ changes: [TraktHistoryChange]) {
+        guard enabled, isConnected, syncWatched, !changes.isEmpty else { return }
         changedDuringSync = syncTask != nil
-        let work = updateState { try $0.enqueue(change) }
+        let work = updateState { state in
+            for change in changes { try state.enqueue(change) }
+        }
         Task {
             do { try await work.value } catch is CancellationError {} catch {
                 self.error = error.localizedDescription

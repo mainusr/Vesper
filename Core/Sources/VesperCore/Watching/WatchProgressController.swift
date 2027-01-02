@@ -121,6 +121,17 @@ public final class WatchProgressController {
         }
     }
 
+    @discardableResult public func setWatched(
+        _ watched: Bool, for item: MediaItem, episodes: [Episode]
+    ) -> Task<Bool, Never> {
+        guard !episodes.isEmpty else { return Task { false } }
+        waitingNotes.removeAll { $0.show.isSameTitle(as: item) }
+        return commit { proposed in
+            proposed.setWatched(watched, for: item, episodes: episodes)
+            return true
+        }
+    }
+
     @discardableResult public func removeFromContinueWatching(for item: MediaItem) -> Task<Bool, Never> {
         commit { proposed in
             proposed.removeFromContinueWatching(for: item)

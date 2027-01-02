@@ -90,6 +90,10 @@ extension StreamPickerView {
         resumeNote = nil
         resumed = false
         wantedGroup = nil
+        if skipInitialAutoResume {
+            skipInitialAutoResume = false
+            return
+        }
         guard intent == .playback, video.embedded == nil else { return }
         // After an episode, its own sources are still listed until the next one's are asked for.
         model.expect(key: listKey)

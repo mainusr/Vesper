@@ -86,6 +86,8 @@ struct StreamPickerView: View {
     /// into view behind the player is the page it was opened from.
     @State var leaving = false
     @State var resumeNote: String?
+    /// True when the picker was opened explicitly to list sources rather than auto-resume the last one.
+    @State var skipInitialAutoResume: Bool
     let episodes: [Episode]
     let details: MetadataEnrichment?
     /// Opens a page asked for from the player, once it has closed.
@@ -93,12 +95,14 @@ struct StreamPickerView: View {
 
     init(
         media: MediaItem, video: VideoSelection, episodes: [Episode] = [], details: MetadataEnrichment? = nil,
-        intent: StreamPickerIntent = .playback, showPage: @escaping (AppPage) -> Void = { _ in }
+        intent: StreamPickerIntent = .playback, autoResume: Bool = true,
+        showPage: @escaping (AppPage) -> Void = { _ in }
     ) {
         self.showPage = showPage
         self.media = media
         self.intent = intent
         _video = State(initialValue: video)
+        _skipInitialAutoResume = State(initialValue: !autoResume)
         self.episodes = episodes
         self.details = details
     }

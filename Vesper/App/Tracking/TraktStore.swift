@@ -271,14 +271,31 @@ final class TraktStore {
     // MARK: - Changes made here
 
     func enqueue(_ change: TraktHistoryChange, history: WatchProgressController) {
-        guard enabled, isConnected, syncHistory else { return }
-        do {
-            var proposed = state
-            try proposed.enqueue(change)
-            try commit(proposed)
-            changedDuringSync = syncTask != nil
-            Task { await synchronize(history: history, force: true) }
-        } catch { self.error = error.localizedDescription }
+        enqueue([change], history: history)
+    }
+
+    func enqueue(_ changes: [TraktHistoryChange], history: WatchProgressController) {
+        guard enabled, isConnected, syncHistory, !changes.isEmpty else { return }
+        var proposed = state
+        var added = false
+        var failure: Error?
+        for change in changes {
+            do {
+                try proposed.enqueue(change)
+                added = true
+            } catch {
+                failure = error
+                break
+            }
+        }
+        if added {
+            do {
+                try commit(proposed)
+                changedDuringSync = syncTask != nil
+                Task { await synchronize(history: history, force: true) }
+            } catch { self.error = error.localizedDescription }
+        }
+        if let failure { self.error = failure.localizedDescription }
     }
 
     func discard(_ id: UUID) {

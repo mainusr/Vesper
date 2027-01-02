@@ -9,6 +9,7 @@ struct EpisodeShelf: View {
     let play: (Episode) -> Void
     var chooseOnline: ((Episode) -> Void)? = nil
     var download: ((Episode) -> Void)? = nil
+    var markPreviousWatched: ((Episode) -> (() -> Void)?)? = nil
     let showDescription: (Episode) -> Void
     @State private var prefetch = ArtworkPrefetchState()
     private var card = EpisodeCardMetrics()
@@ -41,7 +42,8 @@ struct EpisodeShelf: View {
                         media: media, episode: episode,
                         play: { play(episode) }, showDescription: { showDescription(episode) },
                         chooseOnline: chooseOnline.map { action in { action(episode) } },
-                        download: download.map { action in { action(episode) } }
+                        download: download.map { action in { action(episode) } },
+                        markPreviousWatched: markPreviousWatched.map { provider in { provider(episode) } }
                     )
                     .id(episode.id)
                     .onAppear { prefetch.visibility(true, key: "episode:" + episode.id, items: artwork) }

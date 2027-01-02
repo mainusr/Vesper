@@ -27,6 +27,7 @@ struct DetailView: View {
         let id = UUID()
         let video: VideoSelection
         let intent: StreamPickerIntent
+        var autoResume = true
     }
     @State private var selection: SourceSelection?
     @State private var preparingEpisode = true
@@ -140,7 +141,7 @@ struct DetailView: View {
             .sheet(item: $selection) { selection in
                 StreamPickerView(
                     media: media, video: selection.video, episodes: episodes, details: enrichment,
-                    intent: selection.intent, showPage: show
+                    intent: selection.intent, autoResume: selection.autoResume, showPage: show
                 )
                 .presentationDragIndicator(.visible)
             }
@@ -270,8 +271,10 @@ struct DetailView: View {
         }
     }
 
-    private func openSources(_ video: VideoSelection, intent: StreamPickerIntent) {
-        selection = SourceSelection(video: video, intent: intent)
+    private func openSources(
+        _ video: VideoSelection, intent: StreamPickerIntent, autoResume: Bool = true
+    ) {
+        selection = SourceSelection(video: video, intent: intent, autoResume: autoResume)
     }
 
     private var playButton: some View {
@@ -430,8 +433,11 @@ struct DetailView: View {
                     EpisodeShelf(
                         media: media, episodes: shown.episodes, initialEpisodeID: model.shelfEpisode?.id,
                         play: { route(VideoSelection(episode: $0)) },
-                        chooseOnline: { openSources(VideoSelection(episode: $0), intent: .playback) },
+                        chooseOnline: {
+                            openSources(VideoSelection(episode: $0), intent: .playback, autoResume: false)
+                        },
                         download: { download($0) },
+                        markPreviousWatched: { markPreviousAction(for: $0, in: shown.episodes) },
                         showDescription: { episodeAbout = $0 }
                     )
                     .id(shown.season).transition(.opacity)
@@ -443,6 +449,59 @@ struct DetailView: View {
                 EpisodeShelfPlaceholder()
             }
             .padding(.horizontal, -Design.pageMargin)
+        }
+    }
+
+    private func markPreviousAction(for episode: Episode, in shownEpisodes: [Episode]) -> (() -> Void)? {
+        guard WatchProgress.supports(media), media.type == "series" else { return nil }
+        let earlierSeasons = previousSeasons(before: episode)
+        let earlierInSeason = previousEpisodesInSeason(before: episode, in: shownEpisodes)
+        let hasUnwatchedInSeason = earlierInSeason.contains { !store.isWatched(media, episode: $0) }
+        guard !earlierSeasons.isEmpty || hasUnwatchedInSeason else { return nil }
+        return {
+            markPreviousWatched(earlierSeasons: earlierSeasons, earlierInSeason: earlierInSeason)
+        }
+    }
+
+    private func previousSeasons(before episode: Episode) -> [Int] {
+        guard let season = episode.season, season > 0 else { return [] }
+        return seasons.filter { $0 > 0 && $0 < season }.sorted()
+    }
+
+    private func previousEpisodesInSeason(before episode: Episode, in list: [Episode]) -> [Episode] {
+        if let season = episode.season, let number = episode.episode, number > 0 {
+            return list.filter {
+                $0.id != episode.id && $0.season == season
+                    && ($0.episode ?? 0) > 0 && ($0.episode ?? 0) < number
+            }
+        }
+        guard let index = list.firstIndex(where: { $0.id == episode.id }) else { return [] }
+        return Array(list.prefix(index))
+    }
+
+    private func markPreviousWatched(earlierSeasons: [Int], earlierInSeason: [Episode]) {
+        if earlierSeasons.isEmpty {
+            Haptics.play(.success)
+            withAnimation(reduceMotion ? nil : .spring(duration: 0.45, bounce: 0.3)) {
+                store.setWatched(true, for: media, episodes: earlierInSeason)
+            }
+            return
+        }
+        let targetMedia = media
+        let targetDetails = enrichment
+        Task {
+            var allPrevious: [Episode] = []
+            for seasonNumber in earlierSeasons {
+                let seasonEpisodes =
+                    (try? await fetchSeason(targetMedia, targetDetails, seasonNumber))
+                    ?? (targetMedia.videos ?? []).filter { $0.season == seasonNumber }
+                allPrevious.append(contentsOf: seasonEpisodes.sorted { ($0.episode ?? 0) < ($1.episode ?? 0) })
+            }
+            allPrevious.append(contentsOf: earlierInSeason)
+            Haptics.play(.success)
+            withAnimation(reduceMotion ? nil : .spring(duration: 0.45, bounce: 0.3)) {
+                store.setWatched(true, for: targetMedia, episodes: allPrevious)
+            }
         }
     }
 }

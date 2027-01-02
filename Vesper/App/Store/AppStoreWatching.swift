@@ -25,6 +25,27 @@ extension AppStore {
         userDataChanged()
     }
 
+    func setWatched(_ watched: Bool, for item: MediaItem, episodes: [Episode]) {
+        let toUpdate = episodes.filter { !$0.id.isEmpty && isWatched(item, episode: $0) != watched }
+        guard !toUpdate.isEmpty else { return }
+        let revision = trakt.connectionRevision
+        let simklRevision = simkl.connectionRevision
+        let simklConnected = simkl.isConnected
+        let saved = history.setWatched(watched, for: item, episodes: toUpdate)
+        let action: TraktHistoryChange.Action = watched ? .watched : .unwatched
+        let videoIDs = toUpdate.map { $0.watchHistoryID(for: item) }
+        let changes = videoIDs.map { TraktHistoryChange(media: item, videoID: $0, action: action) }
+        Task {
+            guard await saved.value else { return }
+            if simklConnected, simklRevision == simkl.connectionRevision {
+                simkl.setWatched(watched, media: item, videoIDs: videoIDs)
+                Task { await simkl.synchronize(history: history, force: true) }
+            }
+            if revision == trakt.connectionRevision { trakt.enqueue(changes, history: history) }
+        }
+        userDataChanged()
+    }
+
     /// Marking a show unwatched forgets every episode of it, so that asks first. The rest is done at once.
     func setWatchedAskingFirst(_ watched: Bool, for item: MediaItem) {
         if !watched, item.type == "series" {

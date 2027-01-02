@@ -89,6 +89,37 @@ public struct WatchProgress: Codable, Sendable {
         trim()
     }
 
+    /// Marks several episodes in order so the last one given is the newest in history.
+    public mutating func setWatched(
+        _ watched: Bool, for media: MediaItem, episodes: [Episode], now: Date = Date()
+    ) {
+        guard Self.supports(media), media.type == "series" else { return }
+        var seen = Set<String>()
+        let valid = episodes.filter { episode in
+            guard !episode.id.isEmpty else { return false }
+            return seen.insert(episode.watchHistoryID(for: media)).inserted
+        }
+        guard !valid.isEmpty else { return }
+        if !watched { clearStanding(of: media) }
+        let aliases = MediaIdentity.aliases(media)
+        let compactMedia = Self.compact(media)
+        let step: TimeInterval = 0.001
+        let base = now.addingTimeInterval(-step * Double(valid.count - 1))
+        for (offset, episode) in valid.enumerated() {
+            let videoID = episode.watchHistoryID(for: media)
+            records.removeAll {
+                $0.isTitle(media, aliases: aliases)
+                    && ($0.matchesVideo(episode.id, of: media) || $0.matchesVideo(videoID, of: media))
+            }
+            records.insert(
+                WatchRecord(
+                    media: compactMedia, videoID: videoID, subtitle: episode.displayTitle,
+                    elapsed: 0, duration: 0, watched: watched,
+                    updatedAt: base.addingTimeInterval(step * Double(offset))), at: 0)
+        }
+        trim()
+    }
+
     @discardableResult public mutating func record(
         media: MediaItem, videoID: String, subtitle: String?,
         elapsed: Double, duration: Double, ended: Bool = false,
