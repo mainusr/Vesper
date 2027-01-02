@@ -11,7 +11,8 @@ struct EpisodeCard: View {
     let showDescription: () -> Void
     var chooseOnline: (() -> Void)? = nil
     var download: (() -> Void)? = nil
-    var markPreviousWatched: (() -> (() -> Void)?)? = nil
+    var canMarkPreviousWatched: (() -> Bool)? = nil
+    var markPreviousWatched: (() -> Void)? = nil
     private var card = EpisodeCardMetrics()
 
     private var watched: Bool { store.isWatched(media, episode: episode) }
@@ -59,12 +60,12 @@ struct EpisodeCard: View {
         }
         if WatchProgress.supports(media), media.type == "series" {
             actions.append(.toggleWatched(watched) { store.setWatched($0, for: media, episode: episode) })
-            if let perform = markPreviousWatched?() {
+            if let markPreviousWatched, canMarkPreviousWatched?() != false {
                 actions.append(
                     TitlePreviewAction(
                         title: "Mark All Previous as Watched",
                         systemImage: "checklist.checked",
-                        perform: perform))
+                        perform: markPreviousWatched))
             }
         }
         if let overview = episode.overview, !overview.isEmpty {

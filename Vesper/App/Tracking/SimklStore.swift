@@ -431,15 +431,18 @@ final class SimklStore {
     func flushScrobbles() async { await scrobbleDelivery.flush() }
 
     func setWatched(_ watched: Bool, media: MediaItem, videoID: String?) {
-        queueWatched([
-            TraktHistoryChange(media: media, videoID: videoID, action: watched ? .watched : .unwatched)
-        ])
+        queueWatched(
+            TraktHistoryChange(media: media, videoID: videoID, action: watched ? .watched : .unwatched))
     }
 
     func setWatched(_ watched: Bool, media: MediaItem, videoIDs: [String]) {
         guard !videoIDs.isEmpty else { return }
         let action: TraktHistoryChange.Action = watched ? .watched : .unwatched
         queueWatched(videoIDs.map { TraktHistoryChange(media: media, videoID: $0, action: action) })
+    }
+
+    private func queueWatched(_ change: TraktHistoryChange) {
+        queueWatched([change])
     }
 
     private func queueWatched(_ changes: [TraktHistoryChange]) {

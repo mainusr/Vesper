@@ -437,7 +437,12 @@ struct DetailView: View {
                             openSources(VideoSelection(episode: $0), intent: .playback, autoResume: false)
                         },
                         download: { download($0) },
-                        markPreviousWatched: { markPreviousAction(for: $0, in: shown.episodes) },
+                        canMarkPreviousWatched: { canMarkPreviousWatched(before: $0, in: shown.episodes) },
+                        markPreviousWatched: {
+                            markPreviousWatched(
+                                earlierSeasons: previousSeasons(before: $0),
+                                earlierInSeason: previousEpisodesInSeason(before: $0, in: shown.episodes))
+                        },
                         showDescription: { episodeAbout = $0 }
                     )
                     .id(shown.season).transition(.opacity)
@@ -452,14 +457,11 @@ struct DetailView: View {
         }
     }
 
-    private func markPreviousAction(for episode: Episode, in shownEpisodes: [Episode]) -> (() -> Void)? {
-        guard WatchProgress.supports(media), media.type == "series" else { return nil }
-        let earlierSeasons = previousSeasons(before: episode)
-        let earlierInSeason = previousEpisodesInSeason(before: episode, in: shownEpisodes)
-        let hasUnwatchedInSeason = earlierInSeason.contains { !store.isWatched(media, episode: $0) }
-        guard !earlierSeasons.isEmpty || hasUnwatchedInSeason else { return nil }
-        return {
-            markPreviousWatched(earlierSeasons: earlierSeasons, earlierInSeason: earlierInSeason)
+    private func canMarkPreviousWatched(before episode: Episode, in shownEpisodes: [Episode]) -> Bool {
+        guard WatchProgress.supports(media), media.type == "series" else { return false }
+        if !previousSeasons(before: episode).isEmpty { return true }
+        return previousEpisodesInSeason(before: episode, in: shownEpisodes).contains {
+            !store.isWatched(media, episode: $0)
         }
     }
 
